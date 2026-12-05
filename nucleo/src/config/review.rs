@@ -1,4 +1,4 @@
-//! `[review]` (items 87, 96, 102).
+//! `[review]` (items 87, 96, 102, 161).
 
 use super::version::min_reaches;
 use super::{Config, CONFIG_FILE};
@@ -23,11 +23,26 @@ pub struct Revisao {
     /// Item 102: `[review] guide`, normalized; None when absent.
     #[serde(skip)]
     pub guide: Option<String>,
+    /// Item 161: `spec_files` as written, any TOML value until `check_spec_files` reads it.
+    #[serde(rename = "spec_files")]
+    pub(super) spec_files_raw: Option<toml::Value>,
+    /// Item 161: the globs of the spec files the brief carries when the diff touches them.
+    #[serde(skip)]
+    pub spec_files: Vec<String>,
 }
 
 impl Default for Revisao {
     fn default() -> Self {
-        Revisao { spec: None, tempo_max: 1200, retry_wait: 120, after_raw: None, after_push: false, guide: None }
+        Revisao {
+            spec: None,
+            tempo_max: 1200,
+            retry_wait: 120,
+            after_raw: None,
+            after_push: false,
+            guide: None,
+            spec_files_raw: None,
+            spec_files: Vec::new(),
+        }
     }
 }
 
@@ -84,4 +99,44 @@ pub fn check_review_guide(text: &str) -> Result<()> {
         crate::review_guide::check(text)?;
     }
     Ok(())
+}
+
+/// Item 161: `[review] spec_files` is an array of globs in item 30.1's form,
+/// and any explicit value, `[]` included, needs 2.97, since an older binary
+/// ignores the key. Returns the globs, none when the key is absent.
+pub(super) fn check_spec_files(text: &str) -> Result<Vec<String>> {
+    let Ok(table) = text.parse::<toml::Table>() else { return Ok(Vec::new()) };
+    let Some(value) = table.get("review").and_then(|r| r.get("spec_files")) else { return Ok(Vec::new()) };
+    let globs: Option<Vec<&str>> = value.as_array().and_then(|a| a.iter().map(toml::Value::as_str).collect());
+    let Some(globs) = globs else {
+        return refuse(
+            "config-invalid",
+            format!("[review] spec_files = {value} is not an array of glob strings"),
+            "the review carries the spec files the change touches by these globs, and shipcraft does not guess one it cannot read",
+            format!("set spec_files = [\"<glob>\", ...] under [review] in {CONFIG_FILE}, or remove it, and run again"),
+        );
+    };
+    let mut normal = Vec::new();
+    for glob in globs {
+        match super::normal_glob(glob) {
+            Ok(g) => normal.push(g),
+            Err(problem) => {
+                return refuse(
+                    "config-invalid",
+                    format!("[review] spec_files has \"{glob}\", which {problem}"),
+                    "the review carries spec files by their path within the project, and shipcraft does not guess another",
+                    format!("use globs relative to the project root in [review] spec_files in {CONFIG_FILE}, non-empty and without `..`, and run again"),
+                )
+            }
+        }
+    }
+    if min_reaches(&table, "2.97") {
+        return Ok(normal);
+    }
+    refuse(
+        "config-invalid",
+        format!("[review] spec_files = {value} needs shipcraft_min = \"2.97\" or above"),
+        "older binaries ignore this key, so their reviewer would judge without those spec files",
+        format!("set shipcraft_min = \"2.97\" (or above) in {CONFIG_FILE} and run again"),
+    )
 }

@@ -4,7 +4,7 @@
 # Revert: delete this file and .shipcraft/locks/.
 # 2.22 (item 5(b)): item 65 keeps a selected docs/spec.md without cases from sending red to the full run.
 # 2.46 (2026-11-07, POC-028): [review] after needs it.
-shipcraft_min = "2.46"
+shipcraft_min = "2.97"
 
 [[suite]]
 name = "acceptance"
@@ -62,6 +62,9 @@ review = { agent = "codex", model = "gpt-6.1-sol", effort = "medium" }
 
 [review]
 spec = "docs/spec.md"
+# Item 161 (2.97.0): since PR 199 split the spec, the review also gets each item file the
+# change touches. Revert: drop spec_files and set shipcraft_min back to "2.46".
+spec_files = ["docs/spec/*.md"]
 timeout = 2400
 # POC-028 (2026-11-07, item 96, shipcraft-v2 poc/028-review-beside-ci): the review starts
 # beside GitHub CI instead of after it. Metric over the next 5 full-battery PRs: pr secs

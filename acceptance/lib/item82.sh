@@ -28,8 +28,8 @@ s=re.sub(r'## The intent \(the PR body\)\n.*?\n## Steps\n', 'PAYLOAD\n## Steps\n
 s=re.sub(r'(APPROVE at |CHANGES REQUESTED at )[0-9a-f]{40}',r'\1HEAD',s)
 s=re.sub(r'(CI is green at this commit \()[0-9a-f]{7}(\))',r'\1HEAD7\2',s)
 s=re.sub(r'(CI green at )[0-9a-f]{7}(\))',r'\1HEAD7\2',s)
-expected=('773a99d73de349ea8f13e93fcf3f8ee86bbd61a8a7b805e59219a5fb0e151c16' if sys.argv[2]=='true'
-          else '7b4e46d5346a968de2db5be396987bf35de813f21b0d3796ef9be1b53f0dc1da')
+expected=('4de65cbd42f612da992fdc253e901d86842c20004c27478b54c4353b6b0b9e21' if sys.argv[2]=='true'
+          else '7a8dcce0929614f6ee7a420aa4c1b778254cd695c31e85d78100fd169cd2aa79')
 s=s.replace('.venv/bin/python -m pytest','python3 -m pytest')
 assert hashlib.sha256(s.encode()).hexdigest()==expected,('other brief bytes changed',s)
 PY

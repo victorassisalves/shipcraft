@@ -304,3 +304,32 @@ fn of_base_says_why_the_working_tree_judges() {
     git(&["update-ref", "-d", "refs/remotes/origin/main"]);
     assert!(Config::of_base_why(&repo, "main").is_err());
 }
+
+#[test]
+fn spec_files_are_globs_in_30_1_form_and_need_2_97_after_findings() {
+    assert!(Config::parse("").unwrap().revisao.spec_files.is_empty());
+    let ok = "shipcraft_min = \"2.97\"\n[review]\nspec_files = [\"./docs/spec/*.md\", \"a/**\"]";
+    assert_eq!(Config::parse(ok).unwrap().revisao.spec_files, ["docs/spec/*.md", "a/**"]);
+    assert!(Config::parse("shipcraft_min = \"2.97\"\n[review]\nspec_files = []").is_ok());
+    for (bad, want) in [
+        ("[review]\nspec_files = []", "needs shipcraft_min = \"2.97\""),
+        ("shipcraft_min = \"2.96\"\n[review]\nspec_files = [\"a\"]", "needs shipcraft_min"),
+        ("shipcraft_min = \"2.97\"\n[review]\nspec_files = \"a\"", "is not an array of glob strings"),
+        ("shipcraft_min = \"2.97\"\n[review]\nspec_files = [\"a\", 1]", "is not an array of glob strings"),
+        ("shipcraft_min = \"2.97\"\n[review]\nspec_files = [\"\"]", "matches no files"),
+        ("shipcraft_min = \"2.97\"\n[review]\nspec_files = [\"/docs/*.md\"]", "is outside the project"),
+        ("shipcraft_min = \"2.97\"\n[review]\nspec_files = [\"docs/../x\"]", "is outside the project"),
+    ] {
+        match Config::parse(bad) {
+            Err(crate::refusal::Stop::Refused(r)) => {
+                assert_eq!(r.code, "config-invalid", "{bad}");
+                assert!(r.what().contains(want), "{}", r.what());
+            }
+            _ => panic!("accepted: {bad}"),
+        }
+    }
+    // After item 122's `[findings]`: its refusal wins.
+    let both = "[findings]\nclass = 1\n[review]\nspec_files = 1";
+    let Err(crate::refusal::Stop::Refused(r)) = Config::parse(both) else { panic!("accepted") };
+    assert!(!r.what().contains("spec_files"), "{}", r.what());
+}

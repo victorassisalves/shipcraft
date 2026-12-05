@@ -68,6 +68,9 @@ use. Finding no caller in this repository proves nothing about a public API or a
 documented configuration. The note says what would make it Blocking. A failing test that
 the project's suite runs is reachable.
 
+A defect the spec names as a known limit is a note, never Blocking, whatever its risk:
+the spec's author accepted it. Say in the note if you think it should not stay a limit.
+
 A failing test of the battery counts as reproduced: name it and the rule it checks.
 Style, naming, performance, missing tests, and doubts you could not reproduce are notes,
 never Blocking. If Blocking is 0, the verdict is APPROVE; otherwise it is CHANGES REQUESTED.

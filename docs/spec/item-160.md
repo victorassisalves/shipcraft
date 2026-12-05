@@ -6,7 +6,7 @@ Today a phase ends in prose. The GREEN "reports a wrong test with the reason" (i
 
 `shipcraft phase` records how a phase ended, in one file per phase, with a short handoff for the next phase. The block and the briefs tell each phase to end with it. Nothing else decides differently because of it: the hook, CI, `red`, the lock and `merge` do not read it.
 
-**A feature, version 2.96.0.** A new command, one new `status` line, one new line in the block and one in each brief. No lock, config key, refusal or exit code that exists today changes.
+**A feature, version 2.98.0.** A new command, one new `status` line, one new line in the block and one in each brief. No lock, config key, refusal or exit code that exists today changes.
 
 **Current behavior** on these paths (keep unless marked change):
 - The block `init` writes (item 159's) and the RED and GREEN briefs (item 145's). Change: one line each (point 3); the earlier block becomes a known block, as in items 145 and 159.
@@ -58,7 +58,7 @@ Today a phase ends in prose. The GREEN "reports a wrong test with the reason" (i
 - The handoff's content is not judged, only its shape.
 
 **Touches.** The RED reads these first.
-- **The version:** 2.96.0 in section 11 and `nucleo/Cargo.toml`; the cases that compare the two (`v1-62.version`, `v1-64.version`, `v1-67.version`, `v1-69.version`, `v1-87.version`, `v1-103.version`, `v1-108.version`, `v1-148.spec-row` and the others that read section 11 or the manifest) read both at run time and are not edited.
+- **The version:** 2.98.0 in section 11 and `nucleo/Cargo.toml`; the cases that compare the two (`v1-62.version`, `v1-64.version`, `v1-67.version`, `v1-69.version`, `v1-87.version`, `v1-103.version`, `v1-108.version`, `v1-148.spec-row` and the others that read section 11 or the manifest) read both at run time and are not edited.
 - **Assertions that change (the RED updates each expectation and lists it, nothing else in them; fixtures that stand for an older version's block or briefs keep their bytes):**
   - the current block: `v1-86.exact-bare`, `exact-local` (`PIN` gains point 3's line in its place, on one line); `v1-142.fresh-bare`, `fresh-local`, `upgrade`, `fixture-control` (they follow item 86's `PIN`: edit them only if they still fail after it moves); `v1-145.block-bare`, `block-local`, `upgrade-bare`, `upgrade-local`, `edited-block`, `late-agents`, `late-brief`;
   - the current brief bodies: `v1-70.upgrade-brief-fails-{bare,local}`, `edited-{bare,local}`, `write-fails-{bare,local}`, `write-partial-{bare,local}`, `upgrade-{bare,local}-{bare,local}`; the same twelve ids of `v1-74.*`; `v1-75.block-upgrade-{bare,local}-{bare,local}`, `block-upgrade-brief-fails-{bare,local}`, `block-write-fails-{bare,local}`, `block-write-partial-{bare,local}`, `block-edited-{bare,local}`; `v1-84.green-{bare,local}`, `red-body-control-{bare,local}`, `red-stamp-{bare,local}`; `v1-145.red-bare`, `red-local`, `green-bare`, `green-local`, `old-red`, `old-green`;
