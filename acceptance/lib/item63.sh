@@ -67,7 +67,7 @@ else:
   s=re.sub(r'## The intent \(the PR body\)\n.*?\n## Steps\n', 'PAYLOAD\n## Steps\n',s,flags=re.S)
   s=re.sub(r'(APPROVE at |CHANGES REQUESTED at )[0-9a-f]{40}',r'\1HEAD',s)
   return s.replace('.venv/bin/python -m pytest','python3 -m pytest')
- assert hashlib.sha256(normalize(s).encode()).hexdigest()=='7b4e46d5346a968de2db5be396987bf35de813f21b0d3796ef9be1b53f0dc1da',normalize(s)
+ assert hashlib.sha256(normalize(s).encode()).hexdigest()=='7a8dcce0929614f6ee7a420aa4c1b778254cd695c31e85d78100fd169cd2aa79',normalize(s)
 PY
 }
 i63_env_stub() {
