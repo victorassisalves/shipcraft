@@ -156,6 +156,8 @@ pub fn status(repo: &Repo) -> Result<()> {
         .map(|(path, _)| path)
         .collect();
     say!("shipcraft: open locks: {}", if open.is_empty() { "none".to_string() } else { open.join(", ") });
+    // Item 160: the last result of each phase that has a result file.
+    crate::phase::status_lines(repo).iter().for_each(|line| say!("{line}"));
     // Item 134: a bare python3 beside the project's venv (read-only).
     crate::python_env::status_lines(repo, &config).iter().for_each(|line| say!("{line}"));
     // Item 141: the branch's commits with a lock open that the hook did not judge.

@@ -242,7 +242,7 @@ dependencies = [
 
 [[package]]
 name = "shipcraft"
-version = "2.95.0"
+version = "2.96.0"
 dependencies = [
  "libc",
  "regex",

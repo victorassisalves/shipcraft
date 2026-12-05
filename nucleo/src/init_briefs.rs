@@ -23,6 +23,7 @@ You are the RED session: you write the failing tests for a change, not the chang
 - The tests call the interface your prompt fixes (names, arguments, results, and the errors, exit codes or messages they check), and the stubs have it. What the prompt leaves out, choose, list with the ambiguities and name in your report, so the GREEN gets it; where the prompt contradicts the intent or the existing tests, stop and report it before `shipcraft red`.
 - Commit the tests, their stubs and the lock in one commit, and stop.
 - List ambiguities instead of picking a reading silently.
+- End the phase with `shipcraft phase red --result <ok|blocked> --handoff <file>` (the handoff: `Done:`, `Locked:`, `Next needs:`, at most 20 lines; `--reason <why>` with `blocked`).
 ";
 
 /// The GREEN session's brief, in the machine form (`shipcraft`).
@@ -37,6 +38,7 @@ You are the GREEN session: you make the locked tests pass.
 - Run the locked tests and the other tests the change affects, not the full suite unless the change affects all of it: CI runs it once (where CI is off, once before the PR). Report a failure outside the locked tests; it is not a gate: the hook's verdict decides the commit.
 - If a test looks wrong, stop and report the test with the reason, instead of working around it.
 - Commit.
+- End the phase with `shipcraft phase green --result <ok|wrong-test|blocked> --handoff <file>` (the handoff: `Done:`, `Locked:`, `Next needs:`, at most 20 lines; `--reason <why>` with `blocked`); report a wrong test with `--result wrong-test --test <id> --reason <why>`.
 ";
 
 /// A brief's full text: every command is the project's invocation `inv`, as in
@@ -137,8 +139,9 @@ mod tests {
                 assert!(!t.contains('\r') && t.ends_with('\n'));
                 let last = t.lines().last().unwrap();
                 assert_eq!(last, format!("<!-- written by shipcraft {} -->", env!("CARGO_PKG_VERSION")));
-                assert_eq!(t.contains("npx -- shipcraft"), inv == "npx -- shipcraft" && brief == RED_BRIEF);
-                assert_eq!(t.contains("pnpm exec shipcraft"), inv == "pnpm exec shipcraft" && brief == RED_BRIEF);
+                // Item 160: both briefs name a command, in the project's invocation.
+                assert_eq!(t.contains("npx -- shipcraft"), inv == "npx -- shipcraft");
+                assert_eq!(t.contains("pnpm exec shipcraft"), inv == "pnpm exec shipcraft");
             }
         }
     }
@@ -148,6 +151,12 @@ mod tests {
         let t = text(RED_BRIEF, "pnpm exec shipcraft");
         assert_eq!(t.matches("`pnpm exec shipcraft red`").count(), 2);
         assert!(!t.contains("npx --"));
-        assert_eq!(text(GREEN_BRIEF, "pnpm exec shipcraft"), text(GREEN_BRIEF, "shipcraft"));
+        // Item 160: the GREEN brief differs by form in its last rule only.
+        let green = text(GREEN_BRIEF, "pnpm exec shipcraft");
+        assert_eq!(green.matches("pnpm exec shipcraft").count(), 1);
+        assert_eq!(
+            green.replace("`pnpm exec shipcraft phase green", "`shipcraft phase green"),
+            text(GREEN_BRIEF, "shipcraft")
+        );
     }
 }
