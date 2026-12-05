@@ -4,7 +4,7 @@ The coordinator includes this brief when assigning a spec item's acceptance case
 
 **Author:** Codex (GPT-6.1-Sol, low effort), in a separate session. In a measured comparison, low effort covered 41 of 42 cases, caught the flow-YAML defect that escaped another model, and cost 3 minutes and 69k tokens. Medium and high added no coverage. Revisit the choice if another misreading escapes.
 
-1. **Read only the item's spec and the existing battery.** Do not read the implementation.
+1. **Read only the item's spec (`docs/spec/item-<N>.md` and the sections of `docs/spec.md` it names) and the existing battery.** Do not read the implementation.
 2. **Write two cases for each rule:** the ordinary example and a boundary that a rushed GREEN could get wrong while passing the example. Examples: a hardcoded filename, almost-correct output, the wrong config, or running everything before filtering. Prefer a few discriminating cases over many similar ones.
 3. **RED check:** run against the current binary. Every new case must fail for the right reason. Report cases that already pass: either identify existing behavior or strengthen a case that does not discriminate.
 4. **Ambiguities:** list each one and your reading in one line. The coordinator resolves it in the spec before GREEN.
