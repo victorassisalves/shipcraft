@@ -123,7 +123,8 @@ Each command is `shipcraft <command>`. Exit codes, unless the row says otherwise
 | `review` | Reviews local HEAD and prints the verdict; publishes nothing. Exit `0` on approval; refuses `review-changes-requested`, `review-error`, `review-off`. |
 | `review --pr <n>` | Reviews any PR in an isolated copy and publishes `shipcraft/review` and a comment. Refuses `pr-from-fork`. |
 | `merge <pr> [--no-review "<reason>"]` | The merge gate (section 5). Refuses `pr-not-open`, `merge-without-ci`, `merge-without-review`, `no-review-without-reason`. Its `gh` calls name origin's repository (item 144). |
-| `status` | Prints the layers, review agent (none when review is off, item 73), hook state, whether `AGENTS.md`'s block is this version's (item 89), open locks, the commits with a lock open that the hook did not judge (item 141, only when there are some), a line naming `export` when `origin/<default branch>` has no `.shipcraft.toml` (item 142), and one line with the real branch protection level. |
+| `status` | Prints the layers, review agent (none when review is off, item 73), hook state, whether `AGENTS.md`'s block is this version's (item 89), open locks, the last result of each phase that has a result file (item 160), the commits with a lock open that the hook did not judge (item 141, only when there are some), a line naming `export` when `origin/<default branch>` has no `.shipcraft.toml` (item 142), and one line with the real branch protection level. |
+| `phase <red\|green> --result <ok\|wrong-test\|blocked> [--reason <text>] [--test <case id>]... [--interface <text>] --handoff <file\|->` | Records how a phase ended, with a handoff for the next phase, in `<git path shipcraft/phase>/<red\|green>.json`, never versioned (item 160). `ok` is checked against git; `wrong-test` is the GREEN's only. Nothing else reads the file but `status`. Refuses `phase-handoff-invalid`, `phase-ok-without-fact`, `phase-unknown-test`, `phase-write-failed`. Writes no run-log row. |
 | `uninstall [--dry-run]` | Removes what `init` wrote, in the working tree and the hooks folder only (item 143): the config, the briefs and locks, Shipcraft's block in `AGENTS.md` and `CLAUDE.md`, its plain git hooks, its lines in husky and pre-commit files and its commands in a lefthook file (item 148). Copies everything first to `.git/shipcraft/uninstalled/`, leaves a Shipcraft block or hook line edited by hand and names it, and prints the commit to make. `--dry-run` prints the same and changes nothing. Refuses `uninstall-lock-open` and `uninstall-unexpected-shape`. |
 | `report [--json] [--since <tag>] [--github]` | Prints the flow's numbers per lock and per day from the run log (section 8, item 38), with DORA from git (item 76); `--github` fills the waiting and merge times from GitHub (item 79). Reads only; refuses only bad arguments and a `--since` that is not a release. |
 | `report --findings [--json] [--since <pr>]` | Prints the Blocking findings of the review comments on merged PRs, grouped by class, as the ledger `docs/review-findings.md` (item 121). Reads GitHub through `gh` only; refuses only bad arguments. |
@@ -182,6 +183,7 @@ Every `gh` call a command makes names origin's repository (`GH_REPO` and `GH_HOS
 - [`uninstall` removes what `init` wrote (item 143)](spec/item-143.md)
 - [`uninstall` removes Shipcraft's lefthook commands (item 148)](spec/item-148.md)
 - [The block and the briefs say who fixes the stub's interface, and `status` drops "orchestrator" (item 145)](spec/item-145.md)
+- [A phase ends with a result a program can read, and a handoff (item 160)](spec/item-160.md)
 
 ## 4. Configuration
 
@@ -480,6 +482,10 @@ Output from a project command that `shipcraft` passes through always ends before
 | `no-review-without-reason` | `--no-review` without a reason. |
 | `origin-not-writable` | `pr` when GitHub says your permission on origin is below write (item 130). |
 | `origin-unverified` | `pr` when `gh` cannot say whether you can push to origin (item 130). |
+| `phase-handoff-invalid` | `phase` when the handoff is not UTF-8 text of 1 to 20 lines with the headings `Done:`, `Locked:` and `Next needs:`, each once, in that order, each followed by at least one non-empty line (item 160). |
+| `phase-ok-without-fact` | `phase --result ok` when git does not hold the phase's fact: for `red`, exactly one open lock at HEAD with its protected files unchanged in the working tree; for `green`, no open lock at HEAD and a lock closed on this branch since the base (item 160). |
+| `phase-unknown-test` | `phase green --result wrong-test` with a `--test` that is not a case of HEAD's open lock (item 160). |
+| `phase-write-failed` | `phase` could not write the result file; an earlier result is left as it was (item 160). |
 | `pr-from-fork` | The PR comes from a fork. |
 | `pr-not-on-branch` | `pr` run without a working branch. |
 | `pr-not-open` | `merge` on a PR that is not open. |
@@ -569,4 +575,4 @@ These gaps are known and open. The ones marked *CI* are caught by `shipcraft ci`
 
 ## 11. Versioning
 
-`shipcraft` follows semantic versioning. This contract is **2.97.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
+`shipcraft` follows semantic versioning. This contract is **2.98.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.

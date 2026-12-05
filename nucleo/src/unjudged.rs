@@ -182,10 +182,15 @@ pub fn named(commits: &[String]) -> String {
     format!("{} ({}{more})", commits.len(), shorts.join(", "))
 }
 
-/// Point 4's line for `status`: the base is `origin/<default>`, else `<default>`.
-pub fn status_line(repo: &Repo) -> Option<String> {
+/// The base `status` reads a branch from: `origin/<default>`, else `<default>`; None when neither resolves.
+pub fn base(repo: &Repo) -> Option<String> {
     let default = repo.default_branch();
-    let base = [format!("origin/{default}"), default].into_iter().find(|b| repo.resolve(b).ok().flatten().is_some())?;
+    [format!("origin/{default}"), default].into_iter().find(|b| repo.resolve(b).ok().flatten().is_some())
+}
+
+/// Point 4's line for `status`, from that base.
+pub fn status_line(repo: &Repo) -> Option<String> {
+    let base = base(repo)?;
     let found = commits(repo, &base).filter(|c| !c.is_empty())?;
     Some(format!(
         "shipcraft: commits with a lock open that the hook did not judge: {}; shipcraft ci --base {base} judges them",

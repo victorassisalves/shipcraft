@@ -40,6 +40,7 @@ mod narrow;
 mod origin;
 mod origin_repo;
 mod output;
+mod phase;
 mod pr;
 mod processo;
 mod pytest_config;
@@ -70,7 +71,8 @@ const USAGE: &str =
      | shipcraft ci --base <ref> [--pr] | shipcraft export --base <ref> <branch>
      | shipcraft pr [--title <t>] [--body <file>] [--merge] | shipcraft review [--pr <n>]
      | shipcraft merge <pr> [--no-review \"<reason>\"] | shipcraft status | shipcraft report [--json] [--since <tag>] [--github] | shipcraft report --findings [--json] [--since <pr>]
-     | shipcraft uninstall [--dry-run]";
+     | shipcraft uninstall [--dry-run]
+     | shipcraft phase <red|green> --result <ok|wrong-test|blocked> [--reason <text>] [--test <case id>]... [--interface <text>] --handoff <file|->";
 
 fn main() -> ExitCode {
     // Item 22.2: the lists reach only the hook's suite, never a value inherited.
@@ -273,6 +275,8 @@ fn run(args: &[&str]) -> Result<()> {
         ["merge", n] => merge::merge(&Repo::open()?, n, None),
         ["merge", n, "--no-review", motivo] => merge::merge(&Repo::open()?, n, Some(motivo)),
         ["status"] => merge::status(&Repo::open()?),
+        // Item 160: the syntax first (exit 2, nothing read or written); no row.
+        ["phase", rest @ ..] => phase::run(&phase::parse(rest).ok_or_else(|| invalid(args))?),
         // Item 143: no row, as `init`.
         ["uninstall"] => uninstall::run(false),
         ["uninstall", "--dry-run"] => uninstall::run(true),

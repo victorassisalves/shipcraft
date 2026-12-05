@@ -27,6 +27,8 @@ const EXPORT_LINE: &str = "- To contribute to a project that does not use Shipcr
 const INTERFACE_LINE: &str = "- Before starting either phase, the session the user talks to fixes the interface the tests call (what they call to reach the behavior: names, arguments, results, and the errors, exit codes or messages they check; for a command line, its commands, flags and output) and writes it in every prompt that starts a phase, a command given to the user included. The RED's tests and stubs use that interface; the GREEN never changes it (the code behind it is free), and a GREEN that finds it wrong stops and reports it as a wrong test: the repair above, with the corrected interface in the new RED's prompt and the GREEN's, through `shipcraft red --redo` and its limits.\n";
 /// Item 159: the line the current block gains right after the `- Before starting either phase` line (`red --replace`).
 const REPLACE_LINE: &str = "- If the repair renames or drops a case, or changes a stub, and no GREEN commit exists after the RED (only redo commits and commits that change only Markdown files), the new RED session runs `shipcraft red --replace --reason '<why>'` instead of `shipcraft red --redo` (also in the steps given to the user, with both lock paths it prints in `git add`), commits both locks with the tests and stubs in one commit, and puts the line it prints in the commit body; this takes precedence over the repair above. After a GREEN commit, `--replace` refuses: repair with `--redo` or open the new RED on a new branch.\n";
+/// Item 160: the line the current block gains right after the `- A session told it is the RED or the GREEN` line (how a phase ends).
+const PHASE_LINE: &str = "- Each phase ends by running `shipcraft phase <red|green> --result <ok|wrong-test|blocked> --handoff <file>` (the handoff: `Done:`, `Locked:`, `Next needs:`, at most 20 lines; `--reason <why>` with `wrong-test` and `blocked`, `--test <case id>` with `wrong-test`), and the session the user talks to reads the result from `shipcraft status` and the handoff from the file that command names, and gives the handoff to the next phase's prompt, except to a repair's RED, which gets only the tests, the reason and the interface. A phase that handed its steps to the user ends there, without a result: its commit and `shipcraft status` say how it ended. A phase that ends with no result and no commit is a failed attempt: set its leftover work aside as in the repair above before starting it again.\n";
 /// Item 74's block (commit f4220f1, v2.30.0), a known block in both variants;
 /// item 75's is it with `FIX_LINE` (`agents_block_2_31`). Item 61's block
 /// with item 68's rules: the machine install's block; a project-local install
@@ -154,10 +156,16 @@ fn agents_block_2_86() -> String {
     )
 }
 
-/// Item 159: item 145's block with `REPLACE_LINE` right after the line that
-/// starts `- Before starting either phase`.
-fn current_block() -> String {
+/// Item 159's block (v2.95.0), a known block in its three forms: item 145's
+/// block with `REPLACE_LINE` right after the line that starts `- Before starting either phase`.
+fn agents_block_2_95() -> String {
     after_line(&agents_block_2_86(), "\n- Before starting either phase", REPLACE_LINE)
+}
+
+/// Item 160: item 159's block with `PHASE_LINE` right after the line that
+/// starts `- A session told it is the RED or the GREEN`.
+fn current_block() -> String {
+    after_line(&agents_block_2_95(), "\n- A session told it is the RED or the GREEN does that phase only", PHASE_LINE)
 }
 
 /// `block` with `lines` right after the line that starts at `start` (a `\n` and the line's start).
@@ -191,8 +199,10 @@ fn known_blocks(inv: &str) -> Vec<String> {
         agents_block_2_82(),
     ];
     let mut known: Vec<String> = FORMS.iter().filter(|f| **f != inv).map(|f| agents_text(f)).collect();
-    // Item 159: item 145's block, which 2.89.0 to 2.94.0 also wrote in the pnpm form.
-    known.extend(FORMS.iter().map(|f| variant(&agents_block_2_86(), f)));
+    // Items 159 and 160: the two blocks before this one, which were also written in the pnpm form.
+    for block in [agents_block_2_95(), agents_block_2_86()] {
+        known.extend(FORMS.iter().map(|f| variant(&block, f)));
+    }
     for block in &earlier {
         known.push(variant(block, FORMS[0]));
         known.push(variant(block, FORMS[1]));
@@ -415,9 +425,14 @@ mod tests {
         // Item 159: item 145's block is known in its three forms (8,603 bytes in pnpm's), no earlier one in pnpm's.
         let old_pnpm = variant(&agents_block_2_86(), FORMS[2]);
         assert_eq!(old_pnpm.len(), 8603);
-        assert!(!known.contains(&pnpm) && known[2..5].contains(&old_pnpm));
-        assert!(!known[5..].iter().any(|k| k.contains("pnpm exec")));
+        assert!(!known.contains(&pnpm) && known[5..8].contains(&old_pnpm));
+        assert!(!known[8..].iter().any(|k| k.contains("pnpm exec")));
         assert!(agents_text(FORMS[0]).contains(REPLACE_LINE) && !old_pnpm.contains("--replace"));
+        // Item 160: item 159's block is known in its three forms too, and has no phase line.
+        let before = variant(&agents_block_2_95(), FORMS[2]);
+        assert!(known[2..5].contains(&before) && !before.contains("shipcraft phase"));
+        assert_eq!(pnpm.replace(&PHASE_LINE.replace("`shipcraft ", "`pnpm exec shipcraft "), ""), before);
+        assert!(pnpm.contains("- Each phase ends by running `pnpm exec shipcraft phase <red|green>"));
         assert!(pnpm.contains("`pnpm exec shipcraft red --replace --reason"));
         assert!(written_blocks(AGENTS_FILE).contains(&pnpm));
     }
