@@ -57,6 +57,7 @@ Intermediate commits with the suite still red are accepted. When it is safe, the
 
 - [Redoing the RED (item 46)](spec/item-46.md)
 - [Replacing a RED before any GREEN (item 159)](spec/item-159.md)
+- [A phase ends with a result a program can read, and a handoff (item 160)](spec/item-160.md)
 - [`red` confirms its failures (item 53)](spec/item-53.md)
 - [`red` runs the changed test files (item 55)](spec/item-55.md)
 - [A new suite reaches the base first (item 59)](spec/item-59.md)
