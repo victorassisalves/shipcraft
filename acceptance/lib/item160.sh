@@ -118,7 +118,7 @@ elif case=='unknown-test':
  before=logbytes();p=phase('green','wrong-test','--reason','incorrect','--test',known,'--test',known+'suffix','--test','later160')
  refused(p,f'shipcraft refused: {known}suffix is not a case of an open lock at HEAD','Why: a wrong test is reported by the id the lock holds, so the repair knows which locked case to fix','Next: name the case as the open lock lists it (shipcraft status names the lock), or end the phase with --result blocked --reason <why>')
  assert logbytes()==before and not folder.exists()
- git('reset','--hard',installed);p=phase('green','wrong-test','--reason','none','--test',known)
+ git('reset','--hard',installed);put(handoff,HANDOFF);p=phase('green','wrong-test','--reason','none','--test',known)
  refused(p,f'shipcraft refused: {known} is not a case of an open lock at HEAD','Why: a wrong test is reported by the id the lock holds, so the repair knows which locked case to fix','Next: name the case as the open lock lists it (shipcraft status names the lock), or end the phase with --result blocked --reason <why>')
 elif case=='arguments':
  usage=ok(binary,'--help');assert usage.endswith(b'     | shipcraft phase <red|green> --result <ok|wrong-test|blocked> [--reason <text>] [--test <case id>]... [--interface <text>] --handoff <file|->\n')
