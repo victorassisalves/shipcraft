@@ -189,6 +189,7 @@ Every `gh` call a command makes names origin's repository (`GH_REPO` and `GH_HOS
 
 
 - [A Blocking item is reachable, or a risk to data or access (item 88)](spec/item-88.md)
+- [A known limit the spec names is a note (item 158)](spec/item-158.md)
 - [`status` reads the hooks under `core.hooksPath` (item 101)](spec/item-101.md)
 - [`status` says when `AGENTS.md`'s block is not this version's (item 89)](spec/item-89.md)
 - [`init` does not need the language when the config already exists (item 90)](spec/item-90.md)
@@ -351,7 +352,7 @@ Nothing else changes: refusals and errors print no such line, and exit codes, st
 
 - **A separate session:** always a fresh session of the `[roles] review` agent, without the author's context. It is a different agent even with the same model. The brief is built into the binary and carries the project spec (`[review] spec`), the project's review guide when set (`[review] guide`, item 102), the PR body and the raw diff.
 - **The verdict is the first line:** `APPROVE at <sha>` or `CHANGES REQUESTED at <sha>`, then `Blocking: N`. Anything else, including a blank line first or text after the sha, is malformed. `APPROVE` gives `success`, `CHANGES REQUESTED` gives `failure`.
-- **What blocks (item 88):** a Blocking item is reproduced, breaks the spec or the intent or crashes on valid input, and is reachable or a risk to data or access. Any other reproduced defect is a note.
+- **What blocks (item 88):** a Blocking item is reproduced, breaks the spec or the intent or crashes on valid input, and is reachable or a risk to data or access. Any other reproduced defect is a note. A defect the spec names as a known limit is a note too, whatever its risk ([item 158](spec/item-158.md)).
 - **Fail closed:** timeout, quota, a non-zero exit, a reviewer refusal or a malformed verdict give `error` with the reason, never approval. The reviewer runs once per `shipcraft pr`; only a non-zero exit whose reason holds `Please retry` is tried again (item 87). A `pending` status older than the timeout is redone by the next `shipcraft pr`.
 - **Reuse:** a verdict is reused when the diff and the PR's text are both unchanged (item 54 added the text). The diff key (`diff_sha256`) is the SHA-256 of `git diff --raw -z --no-abbrev --no-renames --ignore-submodules=none <base> <head>`, as before: every changed file has the same versions on both sides. If the key cannot be computed, the review runs.
 - **The PR's text is part of the key (item 54).** The brief carries a title and a body, so a verdict is reused only when they are the same too.
@@ -566,4 +567,4 @@ These gaps are known and open. The ones marked *CI* are caught by `shipcraft ci`
 
 ## 11. Versioning
 
-`shipcraft` follows semantic versioning. This contract is **2.95.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
+`shipcraft` follows semantic versioning. This contract is **2.96.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.

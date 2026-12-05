@@ -84,7 +84,7 @@ rules = "A Blocking item must be ALL of these:\n- reproduced by you, with the ex
 if case in ('brief-off','brief-local','brief-review','brief-github-docs'):
  assert rc==0 and len(calls)==1 and len(rows)==1,(rc,calls,rows)
  section=brief.split('## Rules for a Blocking item\n',1)[1].split('## Review format (your final message)\n',1)[0]
- assert section.startswith('\n'+rules+'\nA failing test of the battery'),('new ALL list and notes paragraph must precede existing battery paragraph',section)
+ assert section.startswith('\n'+rules+'\nA defect the spec names as a known limit is a note, never Blocking, whatever its risk:\n'+"the spec's author accepted it. Say in the note if you think it should not stay a limit.\n"+'\nA failing test of the battery'),('new ALL list and notes paragraph must precede existing battery paragraph',section)
  assert brief.count(rules)==1 and 'must be BOTH' not in brief,brief
  p=('After you reproduce a Blocking item, keep going: check the rest of the diff against the\n'
     'spec and the intent, and list every Blocking item you reproduce, not only the first.\n'
