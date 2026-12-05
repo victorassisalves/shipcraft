@@ -314,7 +314,7 @@ fn token_line(all: &str) -> String {
 fn brief(req: &Request, tree: &str, work: &str) -> Result<String> {
     let repo = req.repo;
     let diff = repo.text(&["diff", "--no-ext-diff", "--no-textconv", "--no-color", &req.base_sha, &req.sha])?;
-    let spec = match &req.config.revisao.spec {
+    let mut spec = match &req.config.revisao.spec {
         Some(path) => match repo.read(&Snapshot::Commit(req.sha.clone()), path)? {
             Some(bytes) => format!("From `{path}`:\n\n{}", String::from_utf8_lossy(&bytes)),
             None => format!("`[review] spec` points at `{path}`, which is not in the head commit."),
@@ -324,6 +324,12 @@ fn brief(req: &Request, tree: &str, work: &str) -> Result<String> {
                 .to_string()
         }
     };
+    for path in spec_files(req)? {
+        let Some(bytes) = repo.read(&Snapshot::Commit(req.sha.clone()), &path)? else {
+            return Err(failed(format!("`{path}` is not in the head commit {}", req.sha)));
+        };
+        spec += &format!("\n\nFrom `{path}`:\n\n{}", String::from_utf8_lossy(&bytes));
+    }
     let commands: Vec<String> = req
         .config
         .suites()
@@ -375,6 +381,47 @@ fn brief(req: &Request, tree: &str, work: &str) -> Result<String> {
         }
         None => fill(template),
     })
+}
+
+/// Item 161: the files the diff touches that match `[review] spec_files`, are
+/// a regular file at the head and are not `[review] spec`, in bytewise order.
+fn spec_files(req: &Request) -> Result<Vec<String>> {
+    let globs = &req.config.revisao.spec_files;
+    if globs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let repo = req.repo;
+    let spec = req.config.revisao.spec.as_deref();
+    let is_spec = |p: &str| spec.is_some_and(|s| p == s || s.strip_prefix("./") == Some(p));
+    let names = repo.run(&["diff", "--name-only", "--no-renames", "-z", &req.base_sha, &req.sha])?;
+    let mut paths = Vec::new();
+    for name in names.split(|b| *b == 0).filter(|n| !n.is_empty()) {
+        let Ok(path) = std::str::from_utf8(name) else { continue };
+        if is_spec(path) || !globs.iter().any(|g| crate::glob::matches(g, path)) {
+            continue;
+        }
+        let out = repo.run(&["ls-tree", "-z", &req.sha, "--", path])?;
+        let mut mode = None;
+        for record in out.split(|b| *b == 0).filter(|r| !r.is_empty()) {
+            let parsed = record.iter().position(|b| *b == b'\t').and_then(|tab| {
+                let head = std::str::from_utf8(&record[..tab]).ok()?;
+                let mut parts = head.split(' ');
+                let (m, _kind, _oid) = (parts.next()?, parts.next()?, parts.next()?);
+                parts.next().is_none().then_some((m, &record[tab + 1..]))
+            });
+            let Some((m, entry)) = parsed else {
+                return Err(failed(format!("`git ls-tree -z {} -- {path}` printed an entry it cannot read", req.sha)));
+            };
+            if entry == path.as_bytes() {
+                mode = Some(m.to_string());
+            }
+        }
+        if matches!(mode.as_deref(), Some("100644" | "100755")) {
+            paths.push(path.to_string());
+        }
+    }
+    paths.sort();
+    Ok(paths)
 }
 
 /// Item 96: item 63's brief after green CI with exactly four changes in the
