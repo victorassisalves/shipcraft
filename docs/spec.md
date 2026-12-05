@@ -238,6 +238,7 @@ Every `gh` call a command makes names origin's repository (`GH_REPO` and `GH_HOS
 | `[review] retry_wait` | Seconds between review attempts after a `Please retry` failure (item 87); `0` turns the retry off. | `120` |
 | `[review] after` | When `shipcraft pr` starts the review with `ci = "github"`: `ci` (after GitHub CI passed) or `push` (at once, beside GitHub CI; item 96). | `ci` |
 | `[review] guide` | Path of a project file whose text the reviewer gets in its own section of the brief, read at the base commit (item 102). | none |
+| `[review] spec_files` | Globs of spec files: each file the change touches that matches is given to the reviewer after `[review] spec`, read at the head commit (item 161). | `[]` |
 | `[report] release_tags` | The tags `report` reads as releases: a pattern where `*` matches any run of characters (item 99). | `v<X>.<Y>.<Z>` tags |
 | `[findings] builtin_classes` | Whether `report --findings` groups by item 121's built-in classes after the project's own (item 122). | `true` |
 | `[[findings.class]] name`, `keywords` | A class of review findings for `report --findings`: its name and the patterns that match a finding's title, tried before the built-in classes (item 122). | none |
@@ -365,6 +366,7 @@ Nothing else changes: refusals and errors print no such line, and exit codes, st
 - [The review after a green CI (item 63)](spec/item-63.md)
 - [The review beside GitHub CI (item 96)](spec/item-96.md)
 - [The project's review guide (item 102)](spec/item-102.md)
+- [The review gets the spec files the change touches (item 161)](spec/item-161.md)
 - [A `suite-red` row names the failing cases (item 97)](spec/item-97.md)
 - [Shipcraft's own lint and format check (item 111)](spec/item-111.md)
 - [The acceptance battery writes no git config outside its work folder (item 157)](spec/item-157.md)
@@ -567,4 +569,4 @@ These gaps are known and open. The ones marked *CI* are caught by `shipcraft ci`
 
 ## 11. Versioning
 
-`shipcraft` follows semantic versioning. This contract is **2.96.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
+`shipcraft` follows semantic versioning. This contract is **2.97.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
