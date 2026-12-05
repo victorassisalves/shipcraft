@@ -25,7 +25,7 @@ use pr::Pr;
 use reading::{check_legacy_keys, not_toml};
 use report::{check_findings, check_report};
 pub use report::{report_deploy, report_invalid, report_release_tags, Deploy};
-use review::{check_retry_wait, Revisao};
+use review::{check_retry_wait, check_spec_files, Revisao};
 pub use review::{check_review_after, check_review_guide};
 pub use roles::Papel;
 use roles::{check_roles, Papeis, PapeisRaw};
@@ -150,6 +150,9 @@ impl Config {
         config.revisao.guide = crate::review_guide::check(text)?;
         // Item 122: last, after the guide.
         check_findings(text)?;
+        // Item 161: last, after `[findings]`.
+        config.revisao.spec_files = check_spec_files(text)?;
+        config.revisao.spec_files_raw = None;
         Ok(config)
     }
 
