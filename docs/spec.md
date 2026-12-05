@@ -129,7 +129,7 @@ Each command is `shipcraft <command>`. Exit codes, unless the row says otherwise
 | `report [--json] [--since <tag>] [--github]` | Prints the flow's numbers per lock and per day from the run log (section 8, item 38), with DORA from git (item 76); `--github` fills the waiting and merge times from GitHub (item 79). Reads only; refuses only bad arguments and a `--since` that is not a release. |
 | `report --findings [--json] [--since <pr>]` | Prints the Blocking findings of the review comments on merged PRs, grouped by class, as the ledger `docs/review-findings.md` (item 121). Reads GitHub through `gh` only; refuses only bad arguments. |
 
-`init` and `phase` write no run-log row; `red` and `close` write one each (item 38).
+`init` writes no run-log row; `red` and `close` write one each (item 38).
 
 Every `gh` call a command makes names origin's repository (`GH_REPO` and `GH_HOST`) when origin's fetch URL reads as one, except item 130's `gh repo view <url>`, which names the URL it checks (item 151).
 
