@@ -2,7 +2,7 @@
 item160_langs() { echo core; }
 item160_cases() {
  local c
- for c in control-fixture control-status control-repair red-ok green-ok blocked-red blocked-green wrong-test unknown-test arguments text-arguments unborn handoff-read handoff-encoding handoff-empty-limit handoff-shape handoff-normalize red-facts green-facts green-history green-selection replace write-fails write-late worktree sha256 git-read-fails status-results status-stale status-first-parent status-unreadable status-variants status-late block-machine block-npx block-pnpm brief-machine brief-npx brief-pnpm upgrade159; do echo "v1-160.$c"; done
+ for c in control-fixture control-status control-repair red-ok green-ok blocked-red blocked-green wrong-test unknown-test arguments text-arguments unborn handoff-read handoff-encoding handoff-empty-limit handoff-shape handoff-normalize red-facts green-facts green-ignored-lock green-history green-selection replace write-fails write-late worktree sha256 git-read-fails status-results status-stale status-first-parent status-unreadable status-variants status-late block-machine block-npx block-pnpm brief-machine brief-npx brief-pnpm upgrade159; do echo "v1-160.$c"; done
 }
 item160_case() {
  EXPECT="item 160: ${CASE#v1-160.}"
@@ -179,6 +179,21 @@ elif case=='green-facts':
  put('value','1\n');commit('GREEN facts160');head=git('rev-parse','HEAD');raw=lock.read_bytes()
  put(lock,raw+b' ');fact('green',str(lock)+' is not committed');git('add',str(lock));put(lock,raw);fact('green',str(lock)+' is not committed');git('reset','--hard',head)
  put(lock.parent/'z160.json',raw);put(lock.parent/'a160.json',raw);fact('green','.shipcraft/locks/a160.json is not committed')
+elif case=='green-ignored-lock':
+ closed_lock,d=closed();known=set(closed_lock.parent.glob('*.json'))
+ exclude=Path(git('rev-parse','--git-path','info/exclude'));original=exclude.read_bytes()
+ put(exclude,original+b'\n*.json\n');put('tests/second.case','2\n');ok(binary,'red','--all')
+ pending=set(closed_lock.parent.glob('*.json'))-known;assert len(pending)==1,pending
+ lock=pending.pop();raw=lock.read_bytes();assert json.loads(raw)['state']=='open'
+ assert git('check-ignore','--',str(lock))==str(lock)
+ # Control: the identical uncommitted RED is already refused without the ignore rule.
+ put(exclude,original);fact('green',str(lock)+' is not committed')
+ put(exclude,original+b'\n*.json\n');assert lock.read_bytes()==raw
+ assert git('check-ignore','--',str(lock))==str(lock)
+ before=logbytes();p=phase('green','ok')
+ assert p.returncode==1,(p.returncode,p.stdout,p.stderr,'result written',resultpath('green').exists())
+ refused(p,'shipcraft refused: phase green cannot end ok: '+str(lock)+' is not committed',WHY_FACT,NEXT_FACT)
+ assert not resultpath('green').exists() and not folder.exists() and logbytes()==before
 elif case=='green-history':
  fact('green','no lock was closed since main')
  git('branch','-D','main');fact('green','no lock was closed since the first commit');git('branch','main',installed)
