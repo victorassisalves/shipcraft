@@ -306,7 +306,7 @@ elif case=='readme':
  row='| `shipcraft uninstall [--dry-run]` | Removes what `init` wrote from the working tree and the hooks folder, keeping a copy, and prints the commit to make. |'
  assert text.count(row)==1 and text.index(row)>text.index('| `shipcraft status`')
 elif case=='usage':
- p=run(binary,'--help');assert p.returncode==0 and p.stdout.endswith(b'     | shipcraft uninstall [--dry-run]\n'),'usage missing final uninstall line'
+ p=run(binary,'--help');assert p.returncode==0 and p.stdout.endswith(b'     | shipcraft uninstall [--dry-run]\n     | shipcraft phase <red|green> --result <ok|wrong-test|blocked> [--reason <text>] [--test <case id>]... [--interface <text>] --handoff <file|->\n'),'usage missing final uninstall line'
  root,call,base,original=fixture('usage');before=snapshot()
  for args in (['uninstall','--dry-run','--dry-run'],['uninstall','--unknown'],['uninstall','value'],['uninstall','--dry-run=yes']):
   q=run(binary,*args);assert q.returncode==2 and q.stdout==b'' and q.stderr==b'shipcraft: error: invalid arguments: '+ ' '.join(args).encode()+b'; '+p.stdout and snapshot()==before

@@ -25,13 +25,15 @@ RED_LINE=b'- The tests call the interface your prompt fixes (names, arguments, r
 GREEN_INTERFACE=b'- Never change the interface the locked tests call (names, arguments, results, and the errors, exit codes or messages they check); the code behind it is yours. If it looks wrong, stop and report it as a wrong test.\n'
 CURRENT=f142['PIN'].replace(b'- Start each phase with the agent, model and effort',BLOCK_LINE+b'- Start each phase with the agent, model and effort',1)
 # Item159: CURRENT stays the frozen 2.94.0 fixture; only new output changes.
-TARGET=CURRENT.replace(b'- Start each phase with the agent, model and effort',b"- If the repair renames or drops a case, or changes a stub, and no GREEN commit exists after the RED (only redo commits and commits that change only Markdown files), the new RED session runs `shipcraft red --replace --reason '<why>'` instead of `shipcraft red --redo` (also in the steps given to the user, with both lock paths it prints in `git add`), commits both locks with the tests and stubs in one commit, and puts the line it prints in the commit body; this takes precedence over the repair above. After a GREEN commit, `--replace` refuses: repair with `--redo` or open the new RED on a new branch.\n"+b'- Start each phase with the agent, model and effort',1)
+TARGET=CURRENT.replace(b'- Start each phase with the agent, model and effort',b"- If the repair renames or drops a case, or changes a stub, and no GREEN commit exists after the RED (only redo commits and commits that change only Markdown files), the new RED session runs `shipcraft red --replace --reason '<why>'` instead of `shipcraft red --redo` (also in the steps given to the user, with both lock paths it prints in `git add`), commits both locks with the tests and stubs in one commit, and puts the line it prints in the commit body; this takes precedence over the repair above. After a GREEN commit, `--replace` refuses: repair with `--redo` or open the new RED on a new branch.\n"+b'- Start each phase with the agent, model and effort',1).replace(b'- Before starting either phase, the session the user talks to fixes', b"- Each phase ends by running `shipcraft phase <red|green> --result <ok|wrong-test|blocked> --handoff <file>` (the handoff: `Done:`, `Locked:`, `Next needs:`, at most 20 lines; `--reason <why>` with `wrong-test` and `blocked`, `--test <case id>` with `wrong-test`), and the session the user talks to reads the result from `shipcraft status` and the handoff from the file that command names, and gives the handoff to the next phase's prompt, except to a repair's RED, which gets only the tests, the reason and the interface. A phase that handed its steps to the user ends there, without a result: its commit and `shipcraft status` say how it ended. A phase that ends with no result and no commit is a failed attempt: set its leftover work aside as in the repair above before starting it again.\n"+b'- Before starting either phase, the session the user talks to fixes', 1)
 REDA=b'- Commit the tests, their stubs and the lock in one commit, and stop.\n'
 GREENA=b'- Never edit a locked file or a lock (`.shipcraft/locks/*`).\n'
 UNSET='not set (the session that starts the RED and GREEN chooses)'
 try:import tomllib
 except ImportError:import tomli as tomllib
 version=tomllib.loads((acceptance.parent/'nucleo/Cargo.toml').read_text())['package']['version']
+RED_END=b'- End the phase with `shipcraft phase red --result <ok|blocked> --handoff <file>` (the handoff: `Done:`, `Locked:`, `Next needs:`, at most 20 lines; `--reason <why>` with `blocked`).\n'
+GREEN_END=b'- End the phase with `shipcraft phase green --result <ok|wrong-test|blocked> --handoff <file>` (the handoff: `Done:`, `Locked:`, `Next needs:`, at most 20 lines; `--reason <why>` with `blocked`); report a wrong test with `--result wrong-test --test <id> --reason <why>`.\n'
 STAMP=('<!-- written by shipcraft '+version+' -->\n').encode()
 def put(path,data):
  p=Path(path);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data if isinstance(data,bytes) else data.encode())
@@ -96,19 +98,19 @@ elif case=='export142':
   assert snapshot()==before and b'kept as in' not in p.stdout
 elif case=='red-bare':
  assert init().returncode==0
- expected=f84['HISTORICAL_BRIEFS'][False]['red.md'].replace(REDA,RED_LINE+REDA)+STAMP
+ expected=f84['HISTORICAL_BRIEFS'][False]['red.md'].replace(REDA,RED_LINE+REDA).rstrip(b'\n')+b'\n'+RED_END+b'\n'+STAMP
  assert Path('.shipcraft/briefs/red.md').read_bytes()==expected,'RED exact line/place/body/stamp'
 elif case=='red-local':
  assert init(local_call()).returncode==0
- expected=f84['HISTORICAL_BRIEFS'][True]['red.md'].replace(REDA,RED_LINE.replace(b'`shipcraft ',b'`npx -- shipcraft ')+REDA)+STAMP
+ expected=f84['HISTORICAL_BRIEFS'][True]['red.md'].replace(REDA,RED_LINE.replace(b'`shipcraft ',b'`npx -- shipcraft ')+REDA).rstrip(b'\n')+b'\n'+RED_END.replace(b'`shipcraft ',b'`npx -- shipcraft ')+b'\n'+STAMP
  assert Path('.shipcraft/briefs/red.md').read_bytes()==expected,'local RED exact body/stamp'
 elif case=='green-bare':
  assert init().returncode==0
- expected=f84['HISTORICAL_BRIEFS'][False]['green.md'].replace(f84['OLD_GREEN_LINE'],f84['GREEN_LINE']).replace(GREENA,GREENA+GREEN_INTERFACE)+STAMP
+ expected=f84['HISTORICAL_BRIEFS'][False]['green.md'].replace(f84['OLD_GREEN_LINE'],f84['GREEN_LINE']).replace(GREENA,GREENA+GREEN_INTERFACE).rstrip(b'\n')+b'\n'+GREEN_END+b'\n'+STAMP
  assert Path('.shipcraft/briefs/green.md').read_bytes()==expected,'GREEN exact line/place/body/stamp'
 elif case=='green-local':
  assert init(local_call()).returncode==0
- expected=f84['HISTORICAL_BRIEFS'][True]['green.md'].replace(f84['OLD_GREEN_LINE'],f84['GREEN_LINE']).replace(GREENA,GREENA+GREEN_INTERFACE)+STAMP
+ expected=f84['HISTORICAL_BRIEFS'][True]['green.md'].replace(f84['OLD_GREEN_LINE'],f84['GREEN_LINE']).replace(GREENA,GREENA+GREEN_INTERFACE).rstrip(b'\n')+b'\n'+GREEN_END.replace(b'`shipcraft ',b'`npx -- shipcraft ')+b'\n'+STAMP
  assert Path('.shipcraft/briefs/green.md').read_bytes()==expected,'local GREEN exact body/stamp'
 elif case=='absent-red':
  assert init().returncode==0
@@ -146,7 +148,7 @@ elif case=='old-red':
   p=init();assert p.returncode==0 and Path('.shipcraft/briefs/red.md').read_bytes()==old
   assert b"shipcraft: .shipcraft/briefs/red.md differs from this version's, kept: compare it with docs/spec.md" in p.stdout+p.stderr
   Path('.shipcraft/briefs/red.md').unlink();assert init().returncode==0
-  assert Path('.shipcraft/briefs/red.md').read_bytes()==f84['HISTORICAL_BRIEFS'][False]['red.md'].replace(REDA,RED_LINE+REDA)+STAMP,'deleted old RED must be regenerated'
+  assert Path('.shipcraft/briefs/red.md').read_bytes()==f84['HISTORICAL_BRIEFS'][False]['red.md'].replace(REDA,RED_LINE+REDA).rstrip(b'\n')+b'\n'+RED_END+b'\n'+STAMP,'deleted old RED must be regenerated'
 elif case=='old-green':
  assert init().returncode==0
  for local in (False,True):
@@ -154,7 +156,7 @@ elif case=='old-green':
   p=init();assert p.returncode==0 and Path('.shipcraft/briefs/green.md').read_bytes()==old
   assert b"shipcraft: .shipcraft/briefs/green.md differs from this version's, kept: compare it with docs/spec.md" in p.stdout+p.stderr
   Path('.shipcraft/briefs/green.md').unlink();assert init().returncode==0
-  assert Path('.shipcraft/briefs/green.md').read_bytes()==body.replace(GREENA,GREENA+GREEN_INTERFACE)+STAMP,'deleted old GREEN must be regenerated'
+  assert Path('.shipcraft/briefs/green.md').read_bytes()==body.replace(GREENA,GREENA+GREEN_INTERFACE).rstrip(b'\n')+b'\n'+GREEN_END+b'\n'+STAMP,'deleted old GREEN must be regenerated'
 elif case=='edited-block':
  edited=f142['PIN'].replace(b'TDD with',b'CUSTOM145 with');put('AGENTS.md',edited);p=init()
  assert p.returncode==0 and Path('AGENTS.md').read_bytes()==edited
