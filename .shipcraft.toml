@@ -16,7 +16,12 @@ command = "acceptance/shipcraft.sh {junit}"
 # docs/spec.md (2026-10-30, item 5(b)): the spec the RED wrote its tests from is locked with
 # them, so the GREEN cannot change the contract; a redo can repair it in the redo commit.
 # Metric: 0 false refusals over the next 5 items. Revert: drop that glob.
-globs = ["acceptance/lib/**", "acceptance/tools/**", "acceptance/fixtures/**", "acceptance/stubs/**", "acceptance/*.sh", "acceptance/pontos/**", "docs/spec.md"]
+# docs/spec/** (2026-12-05, issue 185): each item's contract is its own file, docs/spec/item-<N>.md,
+# linked from docs/spec.md, which keeps the shared sections (41% of 430 commits changed the one
+# 5,999-line file). Both stay locked, as above. Metric over the next 5 items: RED time, false
+# refusals, and how many items can be open at once without changing the same spec file.
+# Revert: join the item files back into docs/spec.md and drop that glob.
+globs = ["acceptance/lib/**", "acceptance/tools/**", "acceptance/fixtures/**", "acceptance/stubs/**", "acceptance/*.sh", "acceptance/pontos/**", "docs/spec.md", "docs/spec/**"]
 filter = "command"
 
 [execution]

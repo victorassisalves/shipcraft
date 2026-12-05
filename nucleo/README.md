@@ -1,6 +1,6 @@
 # Shipcraft core
 
-The hook, CI, RED locks and review gate. The public contract is [the spec](../docs/spec.md).
+The hook, CI, RED locks and review gate. The public contract is [the spec](../docs/spec.md), with one file per item under [`docs/spec/`](../docs/spec/).
 
 ## Runners Shipcraft does not know
 

@@ -3,7 +3,7 @@ You are reviewing a SPEC before any test or code is written for it. Nothing for 
 Repository: the current directory (Shipcraft v2, a CLI `shipcraft` that enforces RED/GREEN test discipline through a git hook, a CI command and a review gate; Rust core in nucleo/, acceptance suite in acceptance/).
 
 Read:
-- docs/spec.md: {{ITEMS}}, and any earlier item they change; skim the rest for context.
+- docs/spec/item-<N>.md for {{ITEMS}} and for any earlier item they change, and the sections of docs/spec.md they name; skim the rest of docs/spec.md for context.
 - acceptance/README.md (the fixed points), RULES.md (rules 2, 6 and 7 matter here).
 - You may read nucleo/src to understand how the current binary works.
 Do not run anything that modifies the repository.

@@ -1,0 +1,30 @@
+# The base when `origin/HEAD` is missing (item 66)
+
+Item 55 narrows from `refs/remotes/origin/HEAD`. When that ref is missing, `red` falls back to the full run (`no base`). It then locks every failing case of the project, including tests that already failed on the branch and that the RED never touched. POC-021 saw exactly that: a project with no remote, where `red` locked an unrelated failing test (SHOP-212) beside the RED's own. `origin/HEAD` is missing more often than it looks. A repository that was never cloned has no remote at all. `git remote add origin` followed by `git push -u` creates `origin/main` but not `origin/HEAD`.
+
+1. **The base, without `--base`.** `red` first reads `HEAD` with `git rev-parse --verify -q HEAD^{commit}`. Exit status 1 means `HEAD` is unborn (no commit yet): there is no base, and `red` falls back to the full run with `no base`, as today. In a repository with no commit every test is new. Any other failure gives the full run with `git failed`: another exit status, a signal, a failure to start git, or output that is not one commit id. Otherwise `red` takes the first of these candidates that resolves to a commit:
+   1. `refs/remotes/origin/HEAD`, as today;
+   2. `refs/remotes/origin/main`, then `refs/remotes/origin/master`;
+   3. `refs/heads/main`, then `refs/heads/master`;
+   4. `HEAD`.
+   
+   Each candidate is resolved once with `git rev-parse --verify -q <ref>^{commit}`, and `red` keeps the commit id it gives. Exit status 1 means the candidate is absent or not a commit, so `red` moves to the next one. Any other result stops the search and `red` falls back to the full run with `git failed`: another exit status, a signal, a failure to start git, or output that is not one commit id. With `--base <ref>`, nothing changes: that ref is used, and its failures give the fallbacks they give today.
+2. **The merge base.** As in item 55: the merge base of `HEAD` and the chosen commit, as `git merge-base --all` gives it. There must be exactly one. If zero or several come out, `red` does not try the next candidate: it falls back with `no merge base`, as today. When `HEAD` is the chosen candidate, or `HEAD` is on the chosen branch, the merge base is `HEAD`. Then the changed paths are exactly what the working tree adds to `HEAD`, which is the RED's tests when they are not committed yet. The names `main` and `master` are a convention, not proof that the branch is the default. The first one that resolves is used, even if another branch is the real default.
+3. **Item 59's warnings use the same base.** Item 59's two warnings in `red` read the commit chosen here, and wherever they print a ref they print point 4's short name (`origin/main`, `main`, `HEAD` and so on): test files outside every suite's globs, and suites absent from the base config. So all three use one base: the selection, those warnings, and the line in point 4. Every reader outside `red` is unchanged: the hook, CI, `shipcraft pr` and `merge`, and `Repo::default_branch` (`origin/HEAD`, or `main` when it is missing).
+4. **Reported.** When the base came from candidates 2 to 4, `red` prints one line on stdout, right before item 55's selection line and only when that line is printed: `shipcraft: red compared with <name> (origin/HEAD is missing)`. `<name>` is `origin/main`, `origin/master`, `main`, `master` or `HEAD`. With `--base` or `origin/HEAD`, nothing is added.
+5. **The run log.** No field is added. Item 55's fields keep describing the run that actually happened: a project without `origin/HEAD` that now narrows writes `selection: "changed"` and `fallback: null`.
+6. **`--redo`.** Item 60's redo resolves its base the same way.
+7. **What does not change.** The lock format, the rules of items 55, 60 and 65 for selection and coverage, and every reader listed in point 3.
+8. **Battery.** These cases expect `no base` on a project that has no `origin/HEAD` but has `origin/main` or `main`. Their fixed points change with them. The first three change to the narrowed run on the new base. `v1-59.suites-no-base` keeps its full run, because its config changed (`config changed`), and changes only its warning: it now names the suites absent from the new base.
+   - `v1-55.no-base` (Python and Node), with `acceptance/pontos/55.md`;
+   - `v1-60.no-base`, with `acceptance/pontos/60.md`;
+   - `v1-59.files-no-base` and `v1-59.suites-no-base` (item 59's warnings now read the new base), with `acceptance/pontos/59.md`.
+   
+   These keep their expectations: an explicit bad base (`v1-55.redo-base`, `v1-60.bad-base`), and cases whose tests are already committed at the new base, which still fall back with `nothing selected` (`v1-22.ambiente-red`, `v1-22.ambiente-build`, `v1-22.bash`, `v1-16a.1-red-build`, `v1-45.red-order`, item 53's wrapper cases). The row-key checks of items 59 and 65 and item 10's log reader are unchanged.
+9. **Measure and revert.**
+   - **Metric:** the share of `red` rows with `fallback: "no base"` in adopters' run logs (draken-platform, the Forge, POC fixtures), and pre-existing failures locked by a RED in POC-021's fixture. **Threshold:** `no base` only on repositories with no commit, and 0 pre-existing failures locked in POC-021's fixture. That fixture is the evidence, not a general guarantee (see the limits).
+   - **Revert:** `red --all` forces the full run for one RED, `red --base <ref>` picks the base by hand, and a release reverts the rule.
+10. **Known limits.**
+    - When the chosen candidate contains `HEAD`, the merge base is `HEAD`. That happens with `HEAD` itself, with `main` while working on `main`, and with a stale `origin/master` that points at the branch. Tests committed before `red` ran are then not selected. If nothing else is selected, `red` falls back to the full run (`nothing selected`) and can lock failures that were already there, as before this item.
+    - The same full run follows a RED that changes no test file, for example only a product stub. It also follows a RED whose test files did not change at all.
+    - A local `main` far behind the real default branch gives a wider diff: more files run, and none is missed.
