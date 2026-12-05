@@ -217,7 +217,7 @@ fn red_fact(repo: &Repo, open: Option<&[(String, Option<Lock>)]>) -> std::result
     };
     for file in lock.iter().flat_map(|lock| lock.files.keys()) {
         for cached in [&[][..], &["--cached"][..]] {
-            let args = [&["diff", "--quiet"], cached, &["HEAD", "--", file]].concat();
+            let args = [&["diff", "--quiet", "--no-ext-diff"], cached, &["HEAD", "--", file]].concat();
             // Exit 1 is a difference; a diff that fails proves nothing either.
             if !git_in(repo.root(), &args).is_ok_and(|out| out.status.success()) {
                 return Err(format!("{file} differs from HEAD"));
@@ -241,7 +241,8 @@ fn green_fact(repo: &Repo, open: Option<Open>) -> std::result::Result<String, St
     for args in [
         &["diff", "--no-renames", "--name-only", "-z", "HEAD", "--", LOCK_DIR][..],
         &["diff", "--no-renames", "--name-only", "-z", "--cached", "HEAD", "--", LOCK_DIR],
-        &["ls-files", "-z", "--others", "--exclude-standard", "--", LOCK_DIR],
+        // Every untracked path, ignored ones too: an ignore rule never hides an uncommitted lock.
+        &["ls-files", "-z", "--others", "--", LOCK_DIR],
     ] {
         let Ok(out) = repo.run(args) else { return Err(none) };
         pending.extend(out.split(|b| *b == 0).filter(|p| !p.is_empty()).map(text));
