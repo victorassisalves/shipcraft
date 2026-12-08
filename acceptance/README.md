@@ -141,7 +141,7 @@ Further fixed points live in `pontos/<item>.md`; cases live in `lib/item<N>.sh`.
 
 ## One result per tree
 
-A green all run with CASES unset or empty and committed, clean `nucleo/` and `acceptance/` before and after writes JSON to `~/.cache/shipcraft-acceptance/<id>`. The ID hashes the two HEAD tree hashes, one per line (`git rev-parse HEAD:nucleo HEAD:acceptance`). The record holds score, seconds, HEAD and date. The runner attempts the `acceptance/local` status with a 10-second timeout. Cache/status failure warns without changing the result. Use the binary built from the judged HEAD.
+A green all run with CASES unset or empty and committed, clean `nucleo/` and `acceptance/` before and after writes JSON to `~/.cache/shipcraft-acceptance/<id>`. The ID hashes the two HEAD tree hashes, one per line (`git rev-parse HEAD:nucleo HEAD:acceptance`). The record holds score, seconds, HEAD and date. The runner attempts the `acceptance/local` status, with a 10-second timeout, on the GitHub repository the checkout's `origin` names (`tools/origin_repo.py`, `tools/local_status.py`, item 162); with no GitHub origin it warns and posts nothing. Cache/status failure warns without changing the result. Use the binary built from the judged HEAD.
 
 The review runner validates this record for the PR head and tells the reviewer to cite it rather than repeat the full battery. Missing/invalid cache keeps the usual execution. Commits with identical contents in both trees share the result. `SHIPCRAFT_ACCEPTANCE_REUSE=0` disables recording, publication and reuse.
 

@@ -840,6 +840,8 @@ REUSE_REPO="$(git -C "$ACEITE" rev-parse --show-toplevel)"
 REUSE_HOME="$HOME"
 REUSE_XDG="${XDG_CONFIG_HOME:-$HOME/.config}"
 REUSE_GH="$(command -v gh || true)"
+# The status goes to the GitHub repository origin names, read before HOME is isolated (item 162).
+REUSE_ORIGIN="$(python3 "$ACEITE/tools/origin_repo.py" "$REUSE_REPO" 2>/dev/null || true)"
 REUSE_SHA="$(git -C "$REUSE_REPO" rev-parse HEAD)"
 REUSE_ID="$(acceptance_tree_id "$REUSE_REPO" HEAD)"
 REUSE_CLEAN="$(git -C "$REUSE_REPO" status --porcelain --untracked-files=all -- nucleo/ acceptance/)" || REUSE_CLEAN=unknown
@@ -1153,16 +1155,8 @@ except OSError:
 PY_CACHE
   then
     echo "run.sh: result saved: $REUSE_ID ($total/$total, $REUSE_SECONDS s)"
-    HOME="$REUSE_HOME" XDG_CONFIG_HOME="$REUSE_XDG" python3 - "$REUSE_GH" "$REUSE_SHA" "$total" "$REUSE_SECONDS" <<'PY_STATUS'
-import subprocess, sys
-try:
-    subprocess.run([sys.argv[1], 'api', 'repos/victorassisalves/shipcraft-v2/statuses/' + sys.argv[2],
-                    '-f', 'state=success', '-f', 'context=acceptance/local',
-                    '-f', f'description={sys.argv[3]}/{sys.argv[3]} local, {sys.argv[4]} s'],
-                   timeout=10, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-except (OSError, subprocess.SubprocessError):
-    print('run.sh: warning: acceptance/local status was not published (gh failed or commit unavailable).')
-PY_STATUS
+    HOME="$REUSE_HOME" XDG_CONFIG_HOME="$REUSE_XDG" python3 "$ACEITE/tools/local_status.py" \
+      "$REUSE_GH" "$REUSE_SHA" "$total" "$REUSE_SECONDS" "$REUSE_ORIGIN"
   else
     echo "run.sh: warning: local result was not saved."
   fi

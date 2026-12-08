@@ -9,7 +9,6 @@
 # the same line to a done marker (default: $TMPDIR/shipcraft-slice.<pid>.done, printed at
 # the start), so a background run is never waited on after it ends (item 71 lost 20 min).
 # Other SHIPCRAFT_ACCEPTANCE_* variables pass through to run.sh.
-# Metric and revert: process/item-flow.md, "Item-time package" (shipcraft-v2).
 set -u
 
 here="$(cd "$(dirname "$0")" && pwd)"
