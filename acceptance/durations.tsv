@@ -121,6 +121,14 @@ core v1-15c.trava-local-ci-borda 13.1
 core v1-15c.trava-local-ci-comum 3.4
 core v1-15c.trava-local-hook-borda 13.3
 core v1-15c.trava-local-hook-comum 3.4
+core v1-162.forms 0.3
+core v1-162.gh-fails 0.3
+core v1-162.insteadof 0.3
+core v1-162.no-origin 0.3
+core v1-162.pointers 0.3
+core v1-162.post 0.3
+core v1-162.refused 0.3
+core v1-162.run-sh 0.3
 core v1-17.abortada 5.7
 core v1-17.amend 5.8
 core v1-17.arvore-divergente 4.1

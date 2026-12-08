@@ -370,6 +370,7 @@ Nothing else changes: refusals and errors print no such line, and exit codes, st
 - [A `suite-red` row names the failing cases (item 97)](spec/item-97.md)
 - [Shipcraft's own lint and format check (item 111)](spec/item-111.md)
 - [The acceptance battery writes no git config outside its work folder (item 157)](spec/item-157.md)
+- [The repository releases on its own, and the battery's status goes to origin (item 162)](spec/item-162.md)
 
 ### The merge gate
 
