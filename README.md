@@ -2,7 +2,7 @@
 
 **Shipcraft is a command-line tool for projects where coding agents (Claude Code, Codex, Gemini) write the code. It stops the agent from making failing tests pass by changing the tests, and it puts a second agent's review in front of every merge.**
 
-One agent, the RED, writes the failing tests, and Shipcraft locks them. The agent that writes the code, the GREEN, can't edit, skip or delete a locked test, or change the test config, to turn the suite green: the git hook refuses the commit, and `shipcraft ci` checks every commit again from a clean checkout. Before `shipcraft merge` lets a pull request in, CI has to pass and a different agent has to approve it. The review runs on the Codex, Claude or Gemini CLI you already have; without one, `init` turns it off and says so.
+One agent, the RED, writes the failing tests, and Shipcraft locks them. The agent that writes the code, the GREEN, can't edit, skip or delete a locked test, or change the test config, to turn the suite green: the git hook refuses the commit, and `shipcraft ci` checks every commit again from a clean checkout. Before `shipcraft merge` lets a pull request in, CI has to pass and a different agent has to approve it. The review runs on the Codex, Claude or Gemini CLI you already have; without one, `init` turns the review off.
 
 ## What you get
 
