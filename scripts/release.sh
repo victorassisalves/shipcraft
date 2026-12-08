@@ -37,6 +37,7 @@ LOG="$OUT/release-$V.log"; STATUS="$OUT/release-$V.status"
 if [ "${SC_RELEASE_CHILD:-}" != 1 ]; then
   # Checks that need no network run before detaching, so a wrong call fails in front of the caller.
   [ -n "$REPO_DIR" ] && cd "$REPO_DIR" || die "no repository at ${REPO_DIR:-the folder of $SELF}"
+  REPO_DIR=$(pwd -P) # absolute, for the detached child, which starts in this folder
   [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || die "$REPO_DIR is not on main"
   [ -z "$(git status --porcelain)" ] || die "$REPO_DIR has uncommitted changes"
   git fetch -q origin main || die "git fetch failed; nothing started"
@@ -50,7 +51,7 @@ if [ "${SC_RELEASE_CHILD:-}" != 1 ]; then
   fi
   mkdir -p "$OUT" && : > "$LOG" && echo "waiting for the push battery of $(git rev-parse --short HEAD)" > "$STATUS"
   # macOS has no setsid; perl gives the child its own session, so a session restart does not kill it.
-  SC_RELEASE_CHILD=1 nohup perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV or die "release.sh: cannot start the child: $!\n"' "$SELF" "$V" >> "$LOG" 2>&1 < /dev/null &
+  SC_RELEASE_CHILD=1 SC_RELEASE_REPO_DIR="$REPO_DIR" nohup perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV or die "release.sh: cannot start the child: $!\n"' "$SELF" "$V" >> "$LOG" 2>&1 < /dev/null &
   echo "release.sh: started for $V at $(git rev-parse --short HEAD)"
   echo "  log:    $LOG"
   echo "  status: $STATUS"

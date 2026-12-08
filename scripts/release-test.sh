@@ -62,6 +62,13 @@ check default-repo "releases the checkout that holds it" [ "$(last)" = done ]
 check default-repo "publish then npm" [ "$(cat "$C/calls" 2>/dev/null)" = "publish 9.9.9 --local-build
 npm 9.9.9" ]
 
+# Review of PR 206: a relative SC_RELEASE_REPO_DIR still reaches the repository after detaching.
+setup relative-repo; echo '7 completed success' > "$C/gh-script"
+(cd "$C" && PATH="$C/bin:$PATH" SC_RELEASE_REPO_DIR=repo SC_RELEASE_OUT="$C/out" SC_RELEASE_POLL=1 SC_RELEASE_STUCK=2 \
+  SC_RELEASE_LIMIT=20 SC_RELEASE_NOTIFY=0 "$HERE/release.sh" 9.9.9) > "$C/start" 2>&1
+for _ in $(seq 1 40); do case "$(tail -1 "$C/out/release-9.9.9.status" 2>/dev/null)" in done|failed:*) break;; esac; sleep 1; done
+check relative-repo "a relative repository override publishes" [ "$(last)" = done ]
+
 setup red; echo '7 completed failure' > "$C/gh-script"; run
 check red "status says failed" grep -q '^failed: push battery run 7 ended failure' "$C/out/release-9.9.9.status"
 check red "nothing published" [ ! -e "$C/calls" ]

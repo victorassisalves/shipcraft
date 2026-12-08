@@ -34,7 +34,8 @@ PY
   echo "merge-main: merged, version lines kept from this branch"
 fi
 # The check: lines of docs/spec.md and docs/spec/ that this branch removes relative to main.
-removed=$(git diff origin/main...HEAD -- docs/spec.md docs/spec/ | grep '^-' | grep -v '^---' | grep -v 'This contract is \*\*' || true)
+# Only the file headers (--- a/<path>, --- /dev/null) are left out: a removed line starting with -- is content.
+removed=$(git diff origin/main...HEAD -- docs/spec.md docs/spec/ | grep '^-' | grep -v -E '^--- (a/|/dev/null$)' | grep -v 'This contract is \*\*' || true)
 if [ -n "$removed" ]; then
   echo "merge-main: spec lines removed relative to main (outside the version sentence); do not push until each is this item's own:" >&2
   printf '%s\n' "$removed" | cut -c1-160 >&2
