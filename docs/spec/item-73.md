@@ -1,6 +1,6 @@
 # `status` says review off, and `pr`'s CI wait prints each state change (item 73)
 
-Two small field findings. The Forge (2.25.0, `review = "off"`, no `[roles] review`) saw `shipcraft status` print `review off (agent codex)` and `review codex`, naming a reviewer that never runs. And `shipcraft pr` with `ci = "github"` prints one `waiting for ...` line and then nothing until CI ends or the limit passes (often 3 to 6 minutes on this repository), so a person or an agent watching cannot tell a slow check from a stuck one.
+Two small field findings. An adopter project (2.25.0, `review = "off"`, no `[roles] review`) saw `shipcraft status` print `review off (agent codex)` and `review codex`, naming a reviewer that never runs. And `shipcraft pr` with `ci = "github"` prints one `waiting for ...` line and then nothing until CI ends or the limit passes (often 3 to 6 minutes on this repository), so a person or an agent watching cannot tell a slow check from a stuck one.
 
 1. **`status` with review off.** When `[execution] review` is `"off"`:
    - the layers line ends `; review off`, with no `(agent ...)`;
