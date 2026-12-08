@@ -1,0 +1,44 @@
+# The repository releases on its own, and the battery's status goes to origin (item 162)
+
+This item changes Shipcraft's own repository, not the product. No command, config key, lock, refusal, output or version of `shipcraft` changes, so there is no release and section 11 stays 2.97.0. It touches the battery (`acceptance/run.sh`, `acceptance/tools/**`, `acceptance/pontos/**`, all locked by the suite globs), so it goes through a plain `fix(acceptance)` PR outside the lock cycle, as item 157 did.
+
+Wrong-verdict note. Since v2.0.0 (`git tag --contains` on the commit that added the `acceptance/local` status gives `v2.0.0` as the oldest tag), `run.sh` posts that status to the hard-coded `repos/victorassisalves/shipcraft-v2/statuses/<sha>`. The battery moved to this repository and its commits do not exist there, so every green full local run ends with `run.sh: warning: acceptance/local status was not published (gh failed or commit unavailable).` and no status. The result is unchanged, so nothing showed it. The layer that should have caught it is the move of the battery to this repository: the path was copied as it was. The reuse record (`~/.cache/shipcraft-acceptance/<id>`) is not affected.
+
+1. **The status goes to the repository the battery runs in.**
+   - **The tool.** `acceptance/tools/origin_repo.py <dir>` runs `git -C <dir> remote get-url origin` and prints `<owner>/<repo>` and a newline, exit 0, when that URL names a repository on `github.com`. Otherwise it prints nothing and exits 1: no `origin`, git fails, another host, or a path that is not exactly two segments.
+   - **The URL forms it reads.** The host is `github.com`, case-insensitive. One trailing `/` and then one trailing `.git` are dropped from the path. Owner and repository are each one or more of `A-Z a-z 0-9 . _ -`. Accepted:
+     - `https://github.com/O/R`, `http://github.com/O/R`, and either with a user (`https://user@github.com/O/R`) or a port (`https://github.com:443/O/R`);
+     - `ssh://git@github.com/O/R` and `ssh://git@github.com:22/O/R`;
+     - `git://github.com/O/R`;
+     - the scp-like `git@github.com:O/R` (any user, or none: `github.com:O/R`).
+   - **When it is read.** `run.sh` runs the tool on `REUSE_REPO` once, beside the other `REUSE_*` values, before the harness isolates HOME and the git config: the `url.<base>.insteadOf` rewrites the user's config applies to `get-url` are the ones the user's `gh` and `git push` see. A failure of the tool never stops the run.
+   - **The post.** When the run would post today (same conditions, unchanged), it calls `gh api repos/<owner>/<repo>/statuses/<sha>` with today's fields (`state=success`, `context=acceptance/local`, the same description), 10-second timeout. When the tool printed nothing, no `gh` call is made and the run prints `run.sh: warning: acceptance/local status was not published (origin is not a GitHub repository).` A failed `gh` call prints today's warning. Neither changes the exit code.
+   - `acceptance/README.md`'s "One result per tree" says the status goes to the GitHub repository named by the checkout's `origin`.
+2. **No instruction points at private files.** `acceptance/pontos/124.md` and `125.md` drop `and shipcraft-v2/process/guides/red.md` from their scope line; `acceptance/tools/slice.sh` drops its line 12 (`Metric and revert: process/item-flow.md, ...`). The specs in `docs/spec/item-*.md` that cite shipcraft-v2 as history stay as they are.
+3. **The release and branch scripts live in this repository,** in `scripts/`, with a `scripts/README.md` that lists them. They were kept outside it until now; they run from a checkout of this repository and read nothing outside it.
+   - `scripts/release.sh <version>` and `--status <version>`: as before (waits for the `acceptance.yml` push run of the merge commit on main, then `release/publish.sh <v> --local-build` and `release/npm.sh <v>`, detached, status in `~/.cache/sc2-release/release-<v>.status`). The repository it releases defaults to the top level of the checkout that holds the script (`git rev-parse --show-toplevel` from the script's folder), so `<checkout>/scripts/release.sh <v>` releases that checkout; `SC_RELEASE_REPO_DIR` still overrides it. Every check before detaching is unchanged (on `main`, clean, equal to `origin/main`, `nucleo/Cargo.toml` at the version, no release of that version under way).
+   - `scripts/release-test.sh`: today's cases, with the `relative` case calling `scripts/release.sh` from the repository root, and one new case, `default-repo`: a copy of `release.sh` committed in the fake repository's `scripts/`, run with `SC_RELEASE_REPO_DIR` unset, publishes that fake repository (status `done`). Its `version` case rewrites `nucleo/Cargo.toml` without `sed -i ''`, so it also runs with GNU sed.
+   - `scripts/merge-main.sh`: as before, and its spec check covers `docs/spec.md` and `docs/spec/` (a merge that removes a line of another item's spec file stops the push, as for `docs/spec.md`).
+   - `scripts/pr-merge.sh`, `scripts/pr-size.sh`, `scripts/rule-changes.sh`: as before. Their comments no longer point at files outside this repository.
+   - The development flow, its numbers and the experiments behind these scripts stay outside this repository.
+4. **Cases,** in `acceptance/lib/item162.sh`, profile `core`, ids `v1-162.<name>`, with one `acceptance/durations.tsv` row each. Each repository is a fresh `git init` in the case folder with `git remote add origin <url>`.
+   1. `forms`: the tool prints `acme/proj` for each of `https://github.com/acme/proj`, `https://github.com/acme/proj.git`, `https://github.com/acme/proj/`, `https://user@GitHub.com:443/acme/proj.git`, `http://github.com/acme/proj`, `ssh://git@github.com/acme/proj.git`, `ssh://git@github.com:22/acme/proj`, `git://github.com/acme/proj.git`, `git@github.com:acme/proj.git` and `github.com:acme/proj`, exit 0 each, and `a.b-c_d/e.f-g_h` for `git@github.com:a.b-c_d/e.f-g_h.git`.
+   2. `refused`: it prints nothing and exits 1 for a repository with no `origin`, a folder that is not a repository, `https://gitlab.com/acme/proj.git`, `https://github.com.evil.example/acme/proj`, `https://github.com/acme`, `https://github.com/acme/proj/extra` and `git@github.com:acme/proj/extra.git`.
+   3. `insteadof`: with `url.git@github.com:.insteadOf=gh:` in the repository's config and `origin` = `gh:acme/proj`, it prints `acme/proj`. Control of the read through `get-url`.
+   4. `run-sh`: `acceptance/run.sh` has no `shipcraft-v2` and no `repos/victorassisalves`, and calls `tools/origin_repo.py`. Static.
+   5. `pointers`: no file under `acceptance/` but this case file has `shipcraft-v2/process` or `process/item-flow.md`. Static.
+
+**Known limits.**
+- Only `github.com` is read. A GitHub Enterprise origin gets no status and the warning, as any other host.
+- The cases do not run a whole green battery, the only run that posts, so the post itself is checked by the static case and by hand: a green full local run on this repository shows the status on the commit.
+- `scripts/release-test.sh` is not part of the battery (it is a check of the release scripts, with fakes, run by hand before a change to them). It runs on macOS and Linux.
+
+**Current behavior** on the paths this item touches:
+- `run.sh`, at the end of a green full run (`SHIPCRAFT_ACCEPTANCE_REUSE` not 0, `all`, no `CASES`, no `SHARD`, every case passing, no guard change, clean committed `nucleo/` and `acceptance/` before and after): writes the reuse record and prints `run.sh: result saved: ...` (keep); runs `gh api repos/victorassisalves/shipcraft-v2/statuses/<sha>` with the real HOME and XDG config, 10-second timeout, output discarded (change: the repository comes from `origin`); prints `run.sh: warning: acceptance/local status was not published (gh failed or commit unavailable).` when that call fails (keep for a failed call); never changes the exit code (keep).
+- Every other run posts nothing (keep). `review.sh`'s reuse lookup reads the record, never the status (keep).
+- `slice.sh` and the fixed points: comments and prose only; no case reads line 12 of `slice.sh` or the scope lines of `pontos/124.md` and `125.md` (keep everything else).
+- The six scripts do not exist in this repository today (new files).
+
+**Touches.**
+- `acceptance/run.sh` (point 1), `acceptance/tools/origin_repo.py` (new), `acceptance/README.md` (one sentence), `acceptance/pontos/124.md`, `acceptance/pontos/125.md`, `acceptance/tools/slice.sh` (point 2), `scripts/` (new, point 3), `acceptance/lib/item162.sh` and its rows in `acceptance/durations.tsv` (point 4). No change in `nucleo/`, the briefs or `.shipcraft.toml`.
+- **Must keep passing unchanged:** the whole battery. Especially item 106's `acceptance/local` check (a reused battery publishes no local status), items 124 and 125 (their fixed points lose only a pointer), and the users of `slice.sh` (item 98's flow).
