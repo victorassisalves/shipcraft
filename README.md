@@ -249,6 +249,8 @@ Agents don't need a plugin, an MCP server or a skill. They find Shipcraft the sa
 
 Give the RED and the GREEN to different sessions. They can be the same model; separate context is what matters.
 
+For how to run the cycle well (specs, spec review, item size, repairing a wrong locked test, review findings), see [docs/guide.md](docs/guide.md).
+
 ## Status and limits
 
 Shipcraft 2 is a rewrite of an earlier internal version, built and measured in public from here on.
