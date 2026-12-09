@@ -200,15 +200,36 @@ fn known_blocks(inv: &str) -> Vec<String> {
     known
 }
 
+/// Item 163: this version's block for `[roles] green_start` (`beside`: `"beside-red"`) in the form of `inv`.
+fn setting_text(inv: &str, beside: bool) -> String {
+    if beside {
+        // Built in the machine form, then put in `inv`'s form by item 150's rule.
+        variant(&crate::green_start::beside_block(&current_block()), inv)
+    } else {
+        agents_text(inv)
+    }
+}
+
+/// Item 163: the blocks `init` replaces for a run of form `inv` and setting
+/// `beside`: the current setting's other forms, the other setting's three, then `known_blocks`.
+fn setting_blocks(inv: &str, beside: bool) -> Vec<String> {
+    let mut known: Vec<String> = FORMS.iter().filter(|f| **f != inv).map(|f| setting_text(f, beside)).collect();
+    known.extend(FORMS.iter().map(|f| setting_text(f, !beside)));
+    known.extend(known_blocks(inv));
+    known
+}
+
 /// Item 142: the blocks Shipcraft writes in `name` (`AGENTS.md` or `CLAUDE.md`),
 /// which `export` reads out: for `AGENTS.md` this version's block and every
-/// block `init` replaces (not the 2.14.0 legacy one), this version's in its three forms.
+/// block `init` replaces (not the 2.14.0 legacy one), this version's in its three
+/// forms, then item 163's block in its three forms.
 pub(crate) fn written_blocks(name: &str) -> Vec<String> {
     if name == CLAUDE_FILE {
         return vec![CLAUDE_BLOCK.to_string()];
     }
     let mut blocks = vec![agents_text(FORMS[0])];
     blocks.extend(known_blocks(FORMS[0]));
+    blocks.extend(FORMS.iter().map(|f| setting_text(f, true)));
     blocks
 }
 
@@ -229,8 +250,9 @@ pub(crate) fn marker_lines(bytes: &[u8]) -> Vec<(bool, usize, usize)> {
     markers
 }
 
-/// Item 89: `status`'s line on `AGENTS.md`'s block, read with `init`'s rules. It writes nothing.
-pub fn agents_block_status(repo: &Repo) -> String {
+/// Item 89: `status`'s line on `AGENTS.md`'s block, read with `init`'s rules
+/// for the setting `beside` (item 163). It writes nothing.
+pub fn agents_block_status(repo: &Repo, beside: bool) -> String {
     let unreadable = "shipcraft: AGENTS.md block: could not read it";
     let path = repo.path(AGENTS_FILE);
     let text = match path.symlink_metadata() {
@@ -242,16 +264,20 @@ pub fn agents_block_status(repo: &Repo) -> String {
             Err(_) => return unreadable.to_string(),
         },
     };
-    let new = agents_text(FORMS[0]);
-    let known = known_blocks(FORMS[0]);
+    let new = setting_text(FORMS[0], beside);
+    let known = setting_blocks(FORMS[0], beside);
     let refs: Vec<&str> = known.iter().map(String::as_str).collect();
     let found = text.as_deref().map(|t| (t, find_block(t, &new, &refs, Some(AGENTS_BLOCK_2_14))));
+    let other = |t: &str| FORMS.iter().any(|f| t == setting_text(f, !beside));
     match found {
         None | Some((_, Found::None)) => "shipcraft: AGENTS.md block: none; run `shipcraft init` to add it",
         Some((_, Found::Equal)) => "shipcraft: AGENTS.md block: current",
         // A project-local install's forms are this version's too; `known[..2]` are those (item 150).
         Some((t, Found::Known(range))) if known[..2].iter().any(|k| t[range.clone()] == **k) => {
             "shipcraft: AGENTS.md block: current"
+        }
+        Some((t, Found::Known(range))) if other(&t[range.clone()]) => {
+            "shipcraft: AGENTS.md block: written for the other [roles] green_start; run `shipcraft init` to update it"
         }
         Some((_, Found::Known(_))) => {
             "shipcraft: AGENTS.md block: from an earlier version; run `shipcraft init` to update it"
@@ -266,9 +292,9 @@ pub fn agents_block_status(repo: &Repo) -> String {
 /// Tells agents the workflow where they already look: `AGENTS.md` gets the
 /// block, and `CLAUDE.md` imports it where Claude Code reads it (item 61). A
 /// failure here never undoes the init. Returns the files it wrote, `, AGENTS.md`.
-pub(super) fn agents_block(repo: &Repo, inv: &str) -> String {
-    let new = agents_text(inv);
-    let known = known_blocks(inv);
+pub(super) fn agents_block(repo: &Repo, inv: &str, beside: bool) -> String {
+    let new = setting_text(inv, beside);
+    let known = setting_blocks(inv, beside);
     let known: Vec<&str> = known.iter().map(String::as_str).collect();
     let (wrote, current) = onboard(repo, AGENTS_FILE, &new, &known, Some(AGENTS_BLOCK_2_14));
     let mut listed = if wrote { format!(", {AGENTS_FILE}") } else { String::new() };
@@ -420,5 +446,24 @@ mod tests {
         assert!(agents_text(FORMS[0]).contains(REPLACE_LINE) && !old_pnpm.contains("--replace"));
         assert!(pnpm.contains("`pnpm exec shipcraft red --replace --reason"));
         assert!(written_blocks(AGENTS_FILE).contains(&pnpm));
+    }
+
+    #[test]
+    fn beside_block_changes_only_the_green_line_and_keeps_its_forms_end() {
+        for inv in FORMS {
+            let (off, on) = (setting_text(inv, false), setting_text(inv, true));
+            assert_eq!(off.lines().count(), on.lines().count());
+            let diff: Vec<_> = off.lines().zip(on.lines()).filter(|(a, b)| a != b).collect();
+            assert_eq!(diff.len(), 1);
+            let (old, new) = diff[0];
+            assert!(old.starts_with("- The GREEN session starts from that commit"));
+            assert!(new.starts_with("- The GREEN session starts beside the RED, not after it"));
+            let kept = "A test it finds wrong is reported back with the reason.";
+            assert_eq!(&old[old.find(kept).unwrap()..], &new[new.find(kept).unwrap()..]);
+            assert!(new.contains(&format!("(`{inv} status` names it under open locks")));
+            assert!(setting_blocks(inv, true).contains(&off) && setting_blocks(inv, false).contains(&on));
+            assert!(written_blocks(AGENTS_FILE).contains(&on));
+        }
+        assert_eq!(written_blocks(AGENTS_FILE)[0], agents_text(FORMS[0]));
     }
 }
