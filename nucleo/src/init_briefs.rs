@@ -4,6 +4,8 @@
 //! there, is kept with a notice.
 
 use crate::git::Repo;
+use crate::green_start::stamped;
+use crate::init::FORMS;
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::Path;
@@ -39,27 +41,34 @@ You are the GREEN session: you make the locked tests pass.
 - Commit.
 ";
 
-/// A brief's full text: every command is the project's invocation `inv`, as in
-/// the block (items 61 and 150); the last line names the version.
-fn text(brief: &str, inv: &str) -> String {
-    let body = brief.replace("`shipcraft ", &format!("`{inv} "));
-    format!("{body}\n<!-- written by shipcraft {} -->\n", env!("CARGO_PKG_VERSION"))
+/// A brief's body: every command is the project's invocation `inv`, as in the
+/// block (items 61 and 150).
+fn body(brief: &str, inv: &str) -> String {
+    brief.replace("`shipcraft ", &format!("`{inv} "))
 }
 
-/// Writes the briefs that are missing; returns the closing line's part for the
-/// ones written (`, .shipcraft/briefs/red.md`), red before green.
-pub fn write(repo: &Repo, inv: &str) -> String {
+/// A brief's full text: its body, then a last line naming the version.
+fn text(brief: &str, inv: &str) -> String {
+    format!("{}\n<!-- written by shipcraft {} -->\n", body(brief, inv), env!("CARGO_PKG_VERSION"))
+}
+
+/// Writes the briefs that are missing, and item 163's `green.md` of the other
+/// `[roles] green_start` (`beside`: `"beside-red"`) as the current one; returns
+/// the closing line's part for the ones written (`, .shipcraft/briefs/red.md`), red before green.
+pub fn write(repo: &Repo, inv: &str, beside: bool) -> String {
     if let Err(reason) = folder(repo) {
         println!("shipcraft: {DIR} not written: {reason}");
         return String::new();
     }
     let mut listed = String::new();
-    for (name, brief) in [("red.md", RED_BRIEF), ("green.md", GREEN_BRIEF)] {
+    let on = crate::green_start::beside_brief(GREEN_BRIEF);
+    let (green, other) = if beside { (on.as_str(), GREEN_BRIEF) } else { (GREEN_BRIEF, on.as_str()) };
+    for (name, brief, other) in [("red.md", RED_BRIEF, None), ("green.md", green, Some(other))] {
         let relative = format!("{DIR}/{name}");
         let path = repo.path(&relative);
         // Item 150: this run's form first, then the other two, each this version's.
         let mut variants = vec![text(brief, inv)];
-        variants.extend(crate::init::FORMS.iter().map(|f| text(brief, f)));
+        variants.extend(FORMS.iter().map(|f| text(brief, f)));
         match path.symlink_metadata() {
             Err(e) if e.kind() == ErrorKind::NotFound => match create(&path, &variants[0]) {
                 Ok(()) => listed.push_str(&format!(", {relative}")),
@@ -67,8 +76,18 @@ pub fn write(repo: &Repo, inv: &str) -> String {
             },
             Ok(meta) if meta.is_file() => match fs::read(&path).map(String::from_utf8) {
                 Ok(Ok(old)) if variants.contains(&old) => {}
+                // Item 163: the other setting's body under any version's last line.
+                Ok(Ok(old)) if other.is_some_and(|o| FORMS.iter().any(|f| stamped(&old, &body(o, f)))) => {
+                    match crate::init::rewrite(&path, &variants[0]) {
+                        Ok(()) => listed.push_str(&format!(", {relative}")),
+                        Err(e) => println!("shipcraft: {relative} not written: {e}"),
+                    }
+                }
                 Ok(Ok(_)) => {
-                    println!("shipcraft: {relative} differs from this version's, kept: compare it with docs/spec.md")
+                    println!("shipcraft: {relative} differs from this version's, kept: compare it with docs/spec.md");
+                    if beside && other.is_some() {
+                        println!("{}", crate::green_start::BRIEF_KEPT);
+                    }
                 }
                 _ => println!("shipcraft: {relative} could not be read, kept"),
             },
@@ -149,5 +168,18 @@ mod tests {
         assert_eq!(t.matches("`pnpm exec shipcraft red`").count(), 2);
         assert!(!t.contains("npx --"));
         assert_eq!(text(GREEN_BRIEF, "pnpm exec shipcraft"), text(GREEN_BRIEF, "shipcraft"));
+    }
+
+    #[test]
+    fn beside_green_brief_changes_one_line_the_same_in_every_form() {
+        let on = crate::green_start::beside_brief(GREEN_BRIEF);
+        let diff: Vec<_> = GREEN_BRIEF.lines().zip(on.lines()).filter(|(a, b)| a != b).collect();
+        assert_eq!((GREEN_BRIEF.lines().count(), diff.len()), (on.lines().count(), 1));
+        assert!(diff[0].1.starts_with("- Start beside the RED (this project sets"));
+        assert!(FORMS.iter().all(|f| text(&on, f) == text(&on, FORMS[0])));
+        assert!(stamped(
+            &text(GREEN_BRIEF, "npx -- shipcraft").replace(env!("CARGO_PKG_VERSION"), "2.86.0"),
+            GREEN_BRIEF
+        ));
     }
 }

@@ -166,10 +166,16 @@ pub fn run(repo: &Repo, options: &Options) -> Result<()> {
     if kept && custom.is_some() {
         println!("{SEED_NOTICE}");
     }
+    // 27.1, read raw: a `shipcraft_min` above this binary keeps the file's real `ci`.
+    let table = fs::read_to_string(repo.path(CONFIG_FILE)).ok().and_then(|t| t.parse::<toml::Table>().ok());
+    let ci = table.as_ref().and_then(|t| t.get("execution")?.get("ci")?.as_str()).unwrap_or("local");
+    // Item 163: read after every other read of the config, right before the AGENTS.md line.
+    let (beside, wrong) = crate::green_start::read(repo);
+    wrong.iter().for_each(|line| println!("{line}"));
     // Item 150: the block and the briefs in the form of item 131's invocation.
-    let agents = agents_block(repo, inv);
+    let agents = agents_block(repo, inv, beside);
     // Item 68: only after everything else this run writes has succeeded.
-    let briefs = crate::init_briefs::write(repo, inv);
+    let briefs = crate::init_briefs::write(repo, inv, beside);
     if let Some(command) = &build {
         println!("shipcraft: [build] in {CONFIG_FILE} runs `{command}` before suites");
     }
@@ -236,9 +242,6 @@ pub fn run(repo: &Repo, options: &Options) -> Result<()> {
     let manifests = if local { uncommitted_manifests(repo.root()) } else { String::new() };
     println!("shipcraft: ready. Commit {CONFIG_FILE}{lefthook}{agents}{briefs}{manifests} and {LOCK_DIR}/;");
     println!("shipcraft: then write the failing test and stub, and run `{inv} red`.");
-    // 27.1, read raw: a `shipcraft_min` above this binary keeps the file's real `ci`.
-    let table = fs::read_to_string(repo.path(CONFIG_FILE)).ok().and_then(|t| t.parse::<toml::Table>().ok());
-    let ci = table.as_ref().and_then(|t| t.get("execution")?.get("ci")?.as_str()).unwrap_or("local");
     if let Some(line) = ci_line(ci) {
         println!("{line}");
     }

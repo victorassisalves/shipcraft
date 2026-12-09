@@ -148,8 +148,15 @@ pub fn status(repo: &Repo) -> Result<()> {
         config.papeis.green.as_ref().map_or_else(unset, |p| p.shown()),
         if review_off { "off".to_string() } else { config.papeis.revisao.shown() }
     );
+    // Item 163: right after the roles line, read after `Config::load`.
+    let (beside, wrong) = crate::green_start::read(repo);
+    if beside {
+        say!("{}", crate::green_start::STATUS_LINE);
+    }
+    // Printed as is: `<value>` is the project's own text, never routed (item 146).
+    wrong.iter().for_each(|line| println!("{line}"));
     say!("{}", crate::init::hook_status(repo));
-    say!("{}", crate::init::agents_block_status(repo));
+    say!("{}", crate::init::agents_block_status(repo, beside));
     let open: Vec<String> = lock_files(repo, &Snapshot::Tree)?
         .into_iter()
         .filter(|(_, bytes)| crate::lock::Lock::parse(bytes).is_none_or(|l| l.is_open()))

@@ -182,6 +182,7 @@ Every `gh` call a command makes names origin's repository (`GH_REPO` and `GH_HOS
 - [`uninstall` removes what `init` wrote (item 143)](spec/item-143.md)
 - [`uninstall` removes Shipcraft's lefthook commands (item 148)](spec/item-148.md)
 - [The block and the briefs say who fixes the stub's interface, and `status` drops "orchestrator" (item 145)](spec/item-145.md)
+- [The GREEN can start beside the RED, per project, off by default (item 163)](spec/item-163.md)
 
 ## 4. Configuration
 
@@ -233,6 +234,7 @@ Every `gh` call a command makes names origin's repository (`GH_REPO` and `GH_HOS
 | `[execution] merge` | How `shipcraft merge` merges: `merge` (a merge commit) or `squash` (item 42). | `merge` |
 | `[roles] review` | The review agent: `codex`, `claude` or `gemini`, or a table with `agent`, `model` and `effort` (item 64). | first one installed |
 | `[roles] red`, `[roles] green` | The agent (string or table, as `review`) the session that starts the RED and GREEN uses for each phase; shown, never run (item 64). | not set |
+| `[roles] green_start` | Where the GREEN session starts: `after-red` (from the RED commit) or `beside-red` (beside the RED, in its own worktree, joined to the RED commit; item 163). Read by `init` and `status` only. | `after-red` |
 | `[review] spec` | Path of a project spec given to the reviewer. | none |
 | `[review] timeout` | Review time limit, in seconds. | `1200` |
 | `[review] retry_wait` | Seconds between review attempts after a `Please retry` failure (item 87); `0` turns the retry off. | `120` |
@@ -570,4 +572,4 @@ These gaps are known and open. The ones marked *CI* are caught by `shipcraft ci`
 
 ## 11. Versioning
 
-`shipcraft` follows semantic versioning. This contract is **2.97.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
+`shipcraft` follows semantic versioning. This contract is **2.98.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
