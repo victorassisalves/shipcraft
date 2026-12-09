@@ -1,8 +1,22 @@
 # Shipcraft
 
-**A seatbelt for test-driven development with coding agents.**
+**Shipcraft is a command-line tool for projects where coding agents (Claude Code, Codex, Gemini) write the code. It stops the agent from making failing tests pass by changing the tests, and it puts a second agent's review in front of every merge.**
 
-Code is cheap now. Judgment isn't. Shipcraft makes sure the judgment you put into a test can't be quietly undone by the code that is supposed to satisfy it, and it stays out of the way the rest of the time.
+One agent, the RED, writes the failing tests, and Shipcraft locks them. The agent that writes the code, the GREEN, can't edit, skip or delete a locked test, or change the test config, to turn the suite green: the git hook refuses the commit, and `shipcraft ci` checks every commit again from a clean checkout. Before `shipcraft merge` lets a pull request in, CI has to pass and a different agent has to approve it. The review runs on the Codex, Claude or Gemini CLI you already have; without one, `init` turns the review off.
+
+## What you get
+
+- **Green tests you can trust.** When the suite passes, the code changed to meet the locked tests, not the other way around.
+- **A second reader on every pull request.** A different agent reviews the change against your spec, and a blocker counts only if the reviewer reproduced it.
+- **A merge gate.** `shipcraft merge` refuses until CI and the review are green; skipping the review takes a written reason, recorded in the PR, and CI can't be skipped.
+- **Agents that recover on their own.** Every refusal says what happened, why, and the next step, usually the exact command.
+- **Numbers that stay on your machine.** `shipcraft report` shows the time from locking the tests to merge, the refusals and how long the hook takes.
+
+**Is it for you?** Yes, if coding agents write a real part of your code, your project has tests (pytest, vitest, jest, Go, or any runner that writes JUnit XML) and lives in git, and you work on macOS, or on Linux building from source. Not yet, if you're on Windows. Not useful if your project has no tests.
+
+To install and run a first cycle, see [Quick start](#quick-start); for what it guarantees and what it doesn't, see [below](#what-it-guarantees-and-what-it-doesnt).
+
+What a refusal looks like:
 
 ```text
 $ git commit -m "fix rounding"
@@ -10,6 +24,8 @@ shipcraft refused: locked test tests/test_invoice.py changed after RED (index)
 Why: RED is the contract: GREEN changes the code, not the test that judges it
 Next: undo the change in tests/test_invoice.py; if the test looks wrong, stop and tell the RED author
 ```
+
+In short, a seatbelt for test-driven development with coding agents. Code is cheap now. Judgment isn't. Shipcraft makes sure the judgment you put into a test can't be quietly undone by the code that is supposed to satisfy it, and it stays out of the way the rest of the time.
 
 ---
 
