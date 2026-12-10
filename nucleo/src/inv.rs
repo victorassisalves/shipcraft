@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 static INVOCATION: OnceLock<&'static str> = OnceLock::new();
 
-const COMMANDS: [&str; 13] = [
+const COMMANDS: [&str; 14] = [
     "init",
     "red",
     "check",
@@ -18,6 +18,7 @@ const COMMANDS: [&str; 13] = [
     "status",
     "report",
     "uninstall",
+    "escape",
     "--version",
 ];
 
@@ -90,6 +91,7 @@ mod tests {
             "x; run pnpm exec shipcraft uninstall again"
         );
         assert_eq!(route_with(NPX, "a\nshipcraft ci\nb"), "a\nnpx -- shipcraft ci\nb");
+        assert_eq!(route_with(NPX, "run shipcraft escape add"), "run npx -- shipcraft escape add");
         assert_eq!(route_with(NPX, "é shipcraft --version."), "é npx -- shipcraft --version.");
         assert_eq!(
             route_with(NPX, "(shipcraft pr), shipcraft merge:"),
