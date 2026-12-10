@@ -127,6 +127,9 @@ Each command is `shipcraft <command>`. Exit codes, unless the row says otherwise
 | `uninstall [--dry-run]` | Removes what `init` wrote, in the working tree and the hooks folder only (item 143): the config, the briefs and locks, Shipcraft's block in `AGENTS.md` and `CLAUDE.md`, its plain git hooks, its lines in husky and pre-commit files and its commands in a lefthook file (item 148). Copies everything first to `.git/shipcraft/uninstalled/`, leaves a Shipcraft block or hook line edited by hand and names it, and prints the commit to make. `--dry-run` prints the same and changes nothing. Refuses `uninstall-lock-open` and `uninstall-unexpected-shape`. |
 | `report [--json] [--since <tag>] [--github]` | Prints the flow's numbers per lock and per day from the run log (section 8, item 38), with DORA from git (item 76); `--github` fills the waiting and merge times from GitHub (item 79). Reads only; refuses only bad arguments and a `--since` that is not a release. |
 | `report --findings [--json] [--since <pr>]` | Prints the Blocking findings of the review comments on merged PRs, grouped by class, as the ledger `docs/review-findings.md` (item 121). Reads GitHub through `gh` only; refuses only bad arguments. |
+| `escape add --from <text> --repro <path> --class <text> [--found-on <rev>]` | Records an escaped defect (found after its change merged) in `.shipcraft/escapes/<n>.toml`, for the caller to commit (item 164). Measurement only. |
+| `escape close <n> --suite <path> --test <name> \| --lint <rule> \| --contract <file> --section <section> \| --item-logic <reason>` | Closes an escaped defect by naming the mechanism that stops it from coming back; refuses with none (`escape-no-mechanism`) (item 164). |
+| `report --escapes [--json]` | Counts the escaped defects per 10 merged PRs, open and closed, by mechanism and by class (item 164). Reads only; exit 0. |
 
 `init` writes no run-log row; `red` and `close` write one each (item 38).
 
@@ -183,6 +186,7 @@ Every `gh` call a command makes names origin's repository (`GH_REPO` and `GH_HOS
 - [`uninstall` removes Shipcraft's lefthook commands (item 148)](spec/item-148.md)
 - [The block and the briefs say who fixes the stub's interface, and `status` drops "orchestrator" (item 145)](spec/item-145.md)
 - [The GREEN can start beside the RED, per project, off by default (item 163)](spec/item-163.md)
+- [An escaped defect is recorded, and closes only by naming its mechanism (item 164)](spec/item-164.md)
 
 ## 4. Configuration
 
@@ -452,6 +456,9 @@ Output from a project command that `shipcraft` passes through always ends before
 | `config-changed` | `.shipcraft.toml` changed with a lock open. |
 | `config-invalid` | `.shipcraft.toml` is not a valid config. |
 | `error-before-assertions` | At RED, the suite errored before any assertion (import, collection). |
+| `escape-no-mechanism` | `escape close` with no mechanism named (item 164). |
+| `escape-not-closed` | `escape close` on a record that is missing, unreadable or closed already, or that cannot be written (item 164). |
+| `escape-not-recorded` | `escape add` whose found-on revision is not a commit, or whose record cannot be written (item 164). |
 | `execution-invalid` | An `[execution] ci`, `review` or `merge` value `shipcraft` does not know (items 42 and 47), or a `suite_checks` value item 62 refuses. |
 | `export-branch-exists` | `export` to a branch that exists (item 135). |
 | `export-empty` | `export` with no commit that changes a file outside Shipcraft's files (item 135). |
@@ -547,6 +554,8 @@ Besides the refusal codes, `code` can hold run outcomes that are not refusals: `
 
 `shipcraft report` also reads the marker lines (`<word> cases: <value>`) of each merged PR's RED commit and splits item 120's review numbers by them (item 127, section 5).
 
+`shipcraft escape add` records an escaped defect in `.shipcraft/escapes/<n>.toml`, `shipcraft escape close` closes it only with the mechanism that stops it, and `shipcraft report --escapes` counts them per 10 merged PRs, open and closed, by mechanism and by class (item 164).
+
 - [Measuring the flow (item 38)](spec/item-38.md)
 
 ## 9. Known limits
@@ -572,4 +581,4 @@ These gaps are known and open. The ones marked *CI* are caught by `shipcraft ci`
 
 ## 11. Versioning
 
-`shipcraft` follows semantic versioning. This contract is **2.98.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
+`shipcraft` follows semantic versioning. This contract is **2.99.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
