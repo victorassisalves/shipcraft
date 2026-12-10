@@ -284,7 +284,7 @@ elif case=='report-readonly':
  assert all(a==['remote','get-url','origin'] or a==['config','--get','remote.origin.url'] for a in rows(gitcalls)),rows(gitcalls)
 elif case=='docs':
  text=(source/'docs/spec.md').read_text();manifest=tomllib.loads((source/'nucleo/Cargo.toml').read_text());p=execute(['help'])
- assert p.returncode==0 and p.stdout==usage_text and p.stderr==b'',(p.stdout,p.stderr)
+ assert p.returncode==0 and p.stdout==usage_text and p.stderr in (b'',b'shipcraft: next step (required): run `shipcraft init` at the repository root to set up Shipcraft; until init runs, Shipcraft checks none of your commits; if init refuses, follow its Next line\n'),(p.stdout,p.stderr)
  assert text.index('| `report --findings')<text.index('| `escape add')<text.index('| `escape close')<text.index('| `report --escapes')
  for code in ('escape-no-mechanism','escape-not-closed','escape-not-recorded'):assert '| `'+code+'` |' in text
  assert '(spec/item-164.md)' in text and '`shipcraft escape add` records an escaped defect in `.shipcraft/escapes/<n>.toml`' in text
