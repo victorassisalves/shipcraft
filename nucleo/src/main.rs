@@ -10,6 +10,7 @@ mod config;
 mod contract;
 mod deps;
 mod docs;
+mod escapes;
 mod export;
 mod export_block;
 mod fecha;
@@ -71,6 +72,7 @@ const USAGE: &str =
      | shipcraft ci --base <ref> [--pr] | shipcraft export --base <ref> <branch>
      | shipcraft pr [--title <t>] [--body <file>] [--merge] | shipcraft review [--pr <n>]
      | shipcraft merge <pr> [--no-review \"<reason>\"] | shipcraft status | shipcraft report [--json] [--since <tag>] [--github] | shipcraft report --findings [--json] [--since <pr>]
+     | shipcraft escape add --from <text> --repro <path> --class <text> [--found-on <rev>] | shipcraft escape close <n> (--suite <path> --test <name> | --lint <rule> | --contract <file> --section <section> | --item-logic <reason>) | shipcraft report --escapes [--json]
      | shipcraft uninstall [--dry-run]";
 
 fn main() -> ExitCode {
@@ -277,6 +279,8 @@ fn run(args: &[&str]) -> Result<()> {
         // Item 143: no row, as `init`.
         ["uninstall"] => uninstall::run(false),
         ["uninstall", "--dry-run"] => uninstall::run(true),
+        // Item 164: no row, no hook, no `gh` call.
+        ["escape", rest @ ..] => escapes::run(escapes::parse(rest).ok_or_else(|| invalid(args))?),
         // Item 38: reads the run log; item 76: and git, read-only; item 79: and
         // GitHub through `gh` with `--github` only. Syntax first (exit 2, before
         // any git or `gh` call): `--json`, `--since <tag>` and `--github` once each.
@@ -286,15 +290,24 @@ fn run(args: &[&str]) -> Result<()> {
         // 125: or a merge id in merge mode (relatorio checks it after git).
         ["report", rest @ ..] => {
             let (mut as_json, mut since, mut github, mut findings) = (false, None, false, false);
+            let mut escapes = false;
             let mut rest = rest.iter();
             while let Some(arg) = rest.next() {
                 match *arg {
                     "--json" if !as_json => as_json = true,
                     "--github" if !github => github = true,
                     "--findings" if !findings => findings = true,
+                    "--escapes" if !escapes => escapes = true,
                     "--since" if since.is_none() => since = Some(*rest.next().ok_or_else(|| invalid(args))?),
                     _ => return Err(invalid(args)),
                 }
+            }
+            // Item 164: `--escapes` takes only `--json`.
+            if escapes {
+                if findings || github || since.is_some() {
+                    return Err(invalid(args));
+                }
+                return escapes::report(as_json);
             }
             if findings {
                 let pr = since.map(|v| findings::since(v).ok_or_else(|| invalid(args))).transpose()?;

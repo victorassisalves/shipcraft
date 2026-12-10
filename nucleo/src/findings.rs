@@ -285,7 +285,7 @@ fn class_of(classes: &[Class], title: &str) -> usize {
 }
 
 /// The merged-PR list: an array of objects, each a `number` above 0.
-fn merged(answer: &Value) -> Option<Vec<u64>> {
+pub(crate) fn merged(answer: &Value) -> Option<Vec<u64>> {
     let entries = answer.as_array()?;
     entries.iter().map(|e| e.as_object()?.get("number")?.as_u64().filter(|n| *n > 0)).collect()
 }
