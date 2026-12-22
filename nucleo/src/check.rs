@@ -117,7 +117,7 @@ pub fn run(repo: &Repo, commit_msg: bool) -> Result<()> {
         .collect();
     // Item 57: the hook's suite runs without the hook's git variables, on a
     // copy or in the tree.
-    let (report, blocking) = suite::run_red(dir, true, &config, &locked)?.or_else(no_report)?;
+    let (report, blocking) = suite::run_red(dir, true, &config, &locked, suite::Step::Hook)?.or_else(no_report)?;
     let mut closing = Vec::new();
     for (path, change, lock) in binding {
         check_controls(&report, path, controls_judged(change, lock))?;
