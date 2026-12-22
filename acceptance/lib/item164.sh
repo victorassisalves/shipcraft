@@ -288,7 +288,7 @@ elif case=='docs':
  assert text.index('| `report --findings')<text.index('| `escape add')<text.index('| `escape close')<text.index('| `report --escapes')
  for code in ('escape-no-mechanism','escape-not-closed','escape-not-recorded'):assert '| `'+code+'` |' in text
  assert '(spec/item-164.md)' in text and '`shipcraft escape add` records an escaped defect in `.shipcraft/escapes/<n>.toml`' in text
- assert 'This contract is **2.99.0**' in text and manifest['package']['version']=='2.99.0'
+ assert 'This contract is **'+manifest['package']['version']+'**' in text.split('## 11. Versioning',1)[1]
 elif case=='measurement-control':
  installed();record();commit('committed escape164');git('checkout','-qb','change164');put('tests/new.case','1\n');p=execute(['red','--base','main'])
  assert p.returncode==0,p.stderr
