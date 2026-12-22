@@ -423,7 +423,7 @@ Every suite command `shipcraft` runs also gets `SHIPCRAFT_STEP`, a literal value
 
 - [The suite command learns which step runs it (item 165)](spec/item-165.md)
 
-**cargo-nextest ids map to their files (item 166).** For a command `shipcraft` does not recognize, when neither the dotted nor the path reading ties the cases, an id `<package>::<binary>::<test path>` (nextest's JUnit) maps to the locked `<dir>/tests/<binary>.rs` or `<dir>/tests/<binary>/main.rs` whose `<dir>/Cargo.toml` names that package, when that binary's files declare a function named like a part of the test path. Unit tests in `src/` map to no file and keep the full run.
+**cargo-nextest ids map to their files (item 166).** For a command `shipcraft` does not recognize, where neither the dotted nor the path reading gives a single map, an id `<package>::<binary>::<test path>` (nextest's JUnit) maps to the one locked file of that binary that declares `fn <last part of the test path>`: the binary's root `<dir>/tests/<binary>.rs` or `<dir>/tests/<binary>/main.rs`, whose `<dir>/Cargo.toml` names that package and declares no test targets of its own, or a module file under `<dir>/tests/<binary>/`. Unit tests in `src/` map to no file and keep the full run.
 
 - [cargo-nextest case ids map to their test files (item 166)](spec/item-166.md)
 
