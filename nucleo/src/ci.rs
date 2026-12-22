@@ -92,7 +92,7 @@ pub fn run(repo: &Repo, base: &str, pr: bool, row: &mut medicao::CiRow) -> Resul
     let copy = if dirty { Some(repo.export(&head)?) } else { None };
     let dir = copy.as_ref().map_or(repo.root(), |c| c.path());
     suite::build(dir, &config, "")?;
-    let report = suite::run(dir, copy.is_some(), &config)?.or_else(no_report)?;
+    let report = suite::run(dir, copy.is_some(), &config, suite::Step::Ci)?.or_else(no_report)?;
     // Item 59: HEAD's suite names, read as TOML alone, name the cause of a missing case.
     let at_head = repo.read(&head, CONFIG_FILE).ok().flatten();
     let suites = at_head.as_deref().and_then(config::suite_names).filter(|names| !names.is_empty()).map(|lock| {

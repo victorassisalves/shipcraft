@@ -76,8 +76,9 @@ const USAGE: &str =
      | shipcraft uninstall [--dry-run]";
 
 fn main() -> ExitCode {
-    // Item 22.2: the lists reach only the hook's suite, never a value inherited.
-    for var in suite::LIST_VARS {
+    // Item 22.2: the lists reach only the hook's suite, never a value inherited;
+    // item 165: nor the step, which only a suite command gets.
+    for var in suite::LIST_VARS.into_iter().chain([suite::STEP_VAR]) {
         std::env::remove_var(var);
     }
     let args: Vec<String> = std::env::args().skip(1).collect();

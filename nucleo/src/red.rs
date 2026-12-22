@@ -555,7 +555,7 @@ fn first_run(repo: &Repo, config: &Config, plan: Plan, chosen: &mut Chosen) -> R
     // The RED judges its own tree: the build runs there (item 16a).
     suite::build(repo.root(), config, &format!("; if it fails because the stub is missing, {}", stub_hint(config)))?;
     let selected = match plan {
-        Plan::All(_) => return suite::run(repo.root(), false, config),
+        Plan::All(_) => return suite::run(repo.root(), false, config, suite::Step::Red),
         Plan::Changed { selected, .. } => selected,
     };
     let present = repo.files()?;
@@ -821,7 +821,7 @@ fn confirm(
                 present: present.clone(),
                 tmp: tmp.to_path_buf(),
             };
-            if let Ok((report, _)) = suite::run_red(repo.root(), false, config, &locked)? {
+            if let Ok((report, _)) = suite::run_red(repo.root(), false, config, &locked, suite::Step::Red)? {
                 dropped.extend(locked.cases.into_iter().filter(|case| report.outcome(case) == Some(Outcome::Passed)));
             }
         }

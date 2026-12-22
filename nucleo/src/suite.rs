@@ -68,18 +68,41 @@ pub struct Locked {
 /// Item 22: the lists the hook's suite gets, each the path of a file.
 pub const LIST_VARS: [&str; 2] = ["SHIPCRAFT_CASES", "SHIPCRAFT_FILES"];
 
+/// Item 165: the step that runs a suite's command, in its `SHIPCRAFT_STEP`.
+/// Only the suite command gets it: never a check, `[build]` or init's probe.
+pub const STEP_VAR: &str = "SHIPCRAFT_STEP";
+
+#[derive(Clone, Copy)]
+pub enum Step {
+    Hook,
+    RedNarrowed,
+    Red,
+    Ci,
+}
+
+impl Step {
+    fn value(self) -> &'static str {
+        match self {
+            Step::Hook => "hook",
+            Step::RedNarrowed => "red-narrowed",
+            Step::Red => "red",
+            Step::Ci => "ci",
+        }
+    }
+}
+
 /// Runs every suite of the config in `dir` (each in its `raiz`; `clean`
 /// without the hook's git variables), as one report, each after its `verifica`.
 /// Missing when a `verifica` failed or a runner wrote no report: the suite did
 /// not compile, or the runner broke before running.
-pub fn run(dir: &Path, clean: bool, config: &Config) -> Result<Ran<Report>> {
-    Ok(run_suites(dir, clean, config, None, true)?.map(|(report, _)| report))
+pub fn run(dir: &Path, clean: bool, config: &Config, step: Step) -> Result<Ran<Report>> {
+    Ok(run_suites(dir, clean, config, None, true, step)?.map(|(report, _)| report))
 }
 
 /// Item 55: every suite's command in full, without the checks: `red`'s full
 /// run after a narrowed run that ran every check falls back.
 pub fn run_commands(dir: &Path, config: &Config) -> Result<Ran<Report>> {
-    Ok(run_suites(dir, false, config, None, false)?.map(|(report, _)| report))
+    Ok(run_suites(dir, false, config, None, false, Step::Red)?.map(|(report, _)| report))
 }
 
 /// Item 55: what one suite's narrowed first run gave.
@@ -113,7 +136,7 @@ pub fn run_changed(
         }
         if let Some(check) = &suite.verifica {
             eprintln!("shipcraft: checking the project ({label})");
-            let ran = shell(check, &root, false, &[])?;
+            let ran = shell(check, &root, false, &[], None)?;
             if !ran.status.success() {
                 return Ok(Err(check_failed(suite.name(), suite.shown_root(), check, &ran)));
             }
@@ -131,7 +154,7 @@ pub fn run_changed(
         let (command, _) = python_env::borrow(command, &suite, &root);
         eprintln!("shipcraft: running the suite ({label})");
         let vars = write_lists(tmp, [BTreeSet::new(), chosen.named(&root, &[]).unwrap_or_default()]);
-        let ran = shell(&command, &root, false, &vars);
+        let ran = shell(&command, &root, false, &vars, Some(Step::RedNarrowed));
         for (_, path) in &vars {
             let _ = fs::remove_file(path);
         }
@@ -268,8 +291,14 @@ pub fn build(dir: &Path, config: &Config, hint: &str) -> Result<()> {
 /// RED case. When shipcraft cannot tie the RED's cases to their files, every locked
 /// file runs and no failure is in that set: only the RED's cases decide, and
 /// the rest is the CI's. A wrong map costs time, never a false refusal.
-pub fn run_red(dir: &Path, clean: bool, config: &Config, locked: &Locked) -> Result<Ran<(Report, BTreeSet<String>)>> {
-    run_suites(dir, clean, config, Some(locked), false)
+pub fn run_red(
+    dir: &Path,
+    clean: bool,
+    config: &Config,
+    locked: &Locked,
+    step: Step,
+) -> Result<Ran<(Report, BTreeSet<String>)>> {
+    run_suites(dir, clean, config, Some(locked), false, step)
 }
 
 fn run_suites(
@@ -278,6 +307,7 @@ fn run_suites(
     config: &Config,
     locked: Option<&Locked>,
     checks: bool,
+    step: Step,
 ) -> Result<Ran<(Report, BTreeSet<String>)>> {
     let mut all = Report::empty();
     let mut blocking = BTreeSet::new();
@@ -315,7 +345,7 @@ fn run_suites(
         // the hook's (item 13); when it fails there is no report.
         if let (None, true, Some(check)) = (locked, checks, &suite.verifica) {
             eprintln!("shipcraft: checking the project ({label})");
-            let ran = shell(check, &dir.join(&suite.raiz), clean, &[])?;
+            let ran = shell(check, &dir.join(&suite.raiz), clean, &[], None)?;
             if !ran.status.success() {
                 return Ok(Err(check_failed(&name, suite.shown_root(), check, &ran)));
             }
@@ -323,7 +353,7 @@ fn run_suites(
         let (command, borrowed) = python_env::borrow(command, &suite, &dir.join(&suite.raiz));
         eprintln!("shipcraft: running the suite ({label})");
         let vars = lists.map_or_else(Vec::new, |(tmp, lists)| write_lists(tmp, lists));
-        let ran = shell(&command, &dir.join(&suite.raiz), clean, &vars);
+        let ran = shell(&command, &dir.join(&suite.raiz), clean, &vars, Some(step));
         for (_, path) in &vars {
             let _ = fs::remove_file(path);
         }
@@ -400,7 +430,7 @@ fn write_lists(tmp: &Path, lists: [BTreeSet<String>; 2]) -> Vec<(&'static str, P
 /// Runs a build command with `sh` in `dir`, its output on stderr; on failure,
 /// how it ended ("exited with 2", "killed by signal 15").
 pub fn run_build(command: &str, dir: &Path) -> Result<std::result::Result<(), String>> {
-    let ran = shell(command, dir, false, &[])?;
+    let ran = shell(command, dir, false, &[], None)?;
     Ok(if ran.status.success() { Ok(()) } else { Err(ended(ran.status)) })
 }
 
@@ -408,7 +438,7 @@ pub fn run_build(command: &str, dir: &Path) -> Result<std::result::Result<(), St
 /// neither stream anywhere, and keeps only the first non-blank line of stderr,
 /// else of stdout; on failure, how it ended and that line.
 pub fn probe_build(command: &str, dir: &Path) -> Result<std::result::Result<(), (String, Option<String>)>> {
-    let ran = shell_with(command, dir, false, &[], false)?;
+    let ran = shell_with(command, dir, false, &[], None, false)?;
     if ran.status.success() {
         return Ok(Ok(()));
     }
@@ -437,18 +467,28 @@ struct Shell {
 
 /// Runs `command` with `sh` in `dir`, its output on stderr; `clean` without
 /// the hook's git variables (a checkout copy, or the hook: item 57); `vars`,
-/// the lists of item 22. Both streams pass through and the start of each is
-/// kept.
-fn shell(command: &str, dir: &Path, clean: bool, vars: &[(&str, PathBuf)]) -> Result<Shell> {
-    shell_with(command, dir, clean, vars, true)
+/// the lists of item 22; `step`, a suite command's step (item 165). Both
+/// streams pass through and the start of each is kept.
+fn shell(command: &str, dir: &Path, clean: bool, vars: &[(&str, PathBuf)], step: Option<Step>) -> Result<Shell> {
+    shell_with(command, dir, clean, vars, step, true)
 }
 
 /// `shell`, with `pass` whether both streams go to shipcraft's stderr (item
 /// 131: `init`'s probe captures them instead).
-fn shell_with(command: &str, dir: &Path, clean: bool, vars: &[(&str, PathBuf)], pass: bool) -> Result<Shell> {
+fn shell_with(
+    command: &str,
+    dir: &Path,
+    clean: bool,
+    vars: &[(&str, PathBuf)],
+    step: Option<Step>,
+    pass: bool,
+) -> Result<Shell> {
     let mut sh = Command::new("sh");
     sh.arg("-c").arg(command).current_dir(dir).stdout(Stdio::piped()).stderr(Stdio::piped());
     sh.envs(vars.iter().map(|(var, path)| (var, path)));
+    if let Some(step) = step {
+        sh.env(STEP_VAR, step.value());
+    }
     if clean {
         // A test that calls git finds its repository from its folder (items 14, 57).
         for var in HOOK_GIT_ENV {
