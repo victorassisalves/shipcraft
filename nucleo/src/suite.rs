@@ -1,5 +1,6 @@
 //! Running the suites. shipcraft trusts the JUnit report, never the exit code.
 
+use crate::cargo_map::Cargo;
 use crate::config::{Config, Filtra, Suite};
 use crate::git::HOOK_GIT_ENV;
 use crate::glob;
@@ -263,7 +264,8 @@ fn coverage_map(dir: &Path, suite: &Suite, locked: &[String], present: &[String]
         } else {
             match (names(true), names(false)) {
                 (Some(map), None) | (None, Some(map)) => Some(map),
-                _ => None,
+                // Item 166: where neither reading or both tie the cases.
+                _ => Cargo::of(&root, &files, &present, cases).map(Map::Cargo),
             }
         }
     }
@@ -636,7 +638,8 @@ impl Selection {
                 // the other; the one that ties the cases, never both.
                 match (names(true), names(false)) {
                     (Some(map), None) | (None, Some(map)) => Some(map),
-                    _ => None,
+                    // Item 166: else the Cargo map, when it ties every case.
+                    _ => Cargo::of(&root, &locked_files, &present, cases).map(Map::Cargo),
                 }
             }
         };
@@ -821,6 +824,9 @@ enum Map {
     /// Go: a file holds a case when its package (the module plus the file's
     /// folder) is the classname and it declares the case's test.
     Go { module: String, tests: BTreeMap<String, Vec<String>> },
+    /// Item 166: a cargo-nextest id `<package>::<binary>::<test path>` is
+    /// held by the one file of that binary that declares its last part.
+    Cargo(Cargo),
 }
 
 impl Map {
@@ -931,6 +937,7 @@ impl Map {
                 .filter(|(_, names)| names.iter().any(|name| name == go_top_name(case)))
                 .map(|(rel, _)| rel.clone())
                 .collect(),
+            Map::Cargo(map) => map.holder(case).into_iter().collect(),
         }
     }
 }

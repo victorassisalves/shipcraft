@@ -4,6 +4,7 @@
 //! or skipping the tests the RED locked, nor the config that says how they run;
 //! and that every PR goes through the CI and an executed review before the merge.
 
+mod cargo_map;
 mod check;
 mod ci;
 mod config;
