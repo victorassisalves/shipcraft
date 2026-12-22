@@ -221,7 +221,7 @@ elif case=='hook-broke':
 elif case=='hook-unmapped':
  fixture();reports=json.loads((root/'cases166.json').read_text());reports.append(case_record('services/cli/tests/api.rs','demo-pkg','unit_root'));put('cases166.json',json.dumps(reports))
  opened();green();ok(binary,'check');e=entries()[0]
- assert e['files'] is None and e['cases']==['demo-pkg::api::target','demo-pkg::unit_root'] and lock()['state']=='closed',e
+ assert e['files'] is None and e['cases']==['demo-pkg::api::guard','demo-pkg::api::target','demo-pkg::unit_root'] and lock()['state']=='closed',e
 elif case=='hook-copy':
  single();opened();green();put('Cargo.toml','[package]\nname="demo-pkg"\n# staged valid\n');git('add','Cargo.toml');put('Cargo.toml','not toml [');put('src/lib.rs','fn target() {}\n')
  clear();ok(binary,'check','--commit-msg','unused166');e=entries()[0]
