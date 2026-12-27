@@ -3,7 +3,7 @@ item167_langs() { echo node; }
 item167_cases() {
   local c
   for c in real-repro real-red real-own-config real-shared-folder real-control \
-    commands order sample named-control outside-name skip-ineligible near-config own-vitest-no-test own-vite-table canonical-list list-mismatch \
+    commands order sample sample-overlap named-control outside-name skip-ineligible near-config own-vitest-no-test own-vite-table canonical-list list-mismatch \
     red-green red-red red-no-test red-unknown no-test-green barred-red \
     no-test-shapes report-boundaries folder-list-unknown folder-list-invalid folder-list-no-start \
     signal timeout pipe-exit barred-names space parent-folder \
@@ -264,6 +264,7 @@ else:
     parent = ''
     checks = project = blocked = kept = late_write = False
     root_answer, file_lists, reports, extras = None, {}, {}, {}
+    extra_paths, expected_sample = [], None
     steps, converts, notes, no_tests, own_vite = [], [], {}, [], []
     action = None
     normal_green = ('pass', 0)
@@ -285,6 +286,12 @@ else:
         converts = [api]
         reports = {('root', api): normal_green}
         action = 'sample-alias'
+    elif case == 'sample-overlap':
+        extra_paths = ['src/d.test.ts', 'src/b.test.ts', 'src/c.test.ts', 'src/a.test.tsx', 'lib/src/B.test.ts']
+        expected_sample = ['lib/src/B.test.ts', 'src/a.test.tsx', 'src/c.test.ts']
+        steps = [('list', api), ('root', api)]
+        reports = {('root', api): normal_green}
+        converts = [api]
     elif case == 'named-control':
         folders = [api, web]
         action = 'named-ci'
@@ -590,6 +597,12 @@ else:
 
     entries = {folder: [entry(folder)] for folder in folders}
     sample_paths = {folder: [str(root / folder / 'src/a.test.ts')] for folder in folders}
+    for name in extra_paths:
+        path = root / api / name
+        put(path, '// sample-only fixture\n')
+        entries[api].append(dict(file=str(path)))
+    if expected_sample is not None:
+        sample_paths[api] = [str(root / api / name) for name in expected_sample]
     if action == 'sample-alias':
         for name in extras[api]:
             path = Path(api, 'src', name)
