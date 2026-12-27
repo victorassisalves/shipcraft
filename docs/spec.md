@@ -170,6 +170,7 @@ Every `gh` call a command makes names origin's repository (`GH_REPO` and `GH_HOS
 - [The release publishes the binaries CI tested (item 78)](spec/item-78.md)
 - [`--local-build` reuses the battery GitHub ran on the same commit (item 106)](spec/item-106.md)
 - [Workspace suites run from the root when the root vitest config defines the projects (item 71)](spec/item-71.md)
+- [`init` tries the package suites a nameless root vitest config governs (item 167)](spec/item-167.md)
 - [`status` says review off, and `pr`'s CI wait prints each state change (item 73)](spec/item-73.md)
 - [`red` refuses when the install is not committed (item 80)](spec/item-80.md)
 - [`red` does not lock a failure in a test file the RED did not change (item 81)](spec/item-81.md)
@@ -589,4 +590,4 @@ These gaps are known and open. The ones marked *CI* are caught by `shipcraft ci`
 
 ## 11. Versioning
 
-`shipcraft` follows semantic versioning. This contract is **2.101.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
+`shipcraft` follows semantic versioning. This contract is **2.102.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
