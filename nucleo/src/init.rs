@@ -21,6 +21,7 @@ use crate::config::CONFIG_FILE;
 use crate::gh;
 use crate::git::{git_in, text, Repo, Snapshot};
 use crate::init_msg::{self, Plan};
+use crate::init_probe::{self, Converted};
 use crate::init_tool;
 use crate::lang::{self, Lang};
 use crate::lock::LOCK_DIR;
@@ -109,11 +110,11 @@ pub fn run(repo: &Repo, options: &Options) -> Result<()> {
     if let Some(choice) = &python {
         suites[0].2.command = choice.command();
     }
-    // Item 71: after [build] and item 56's judgement, before anything is written.
-    let (probed, named) = if !kept && lang == Some(Lang::Node) && workspace {
-        crate::init_probe::convert(repo.root(), &mut suites)
+    // Items 71 and 167: after [build] and item 56's judgement, before anything is written.
+    let probed = if !kept && lang == Some(Lang::Node) && workspace {
+        init_probe::convert(repo.root(), &mut suites)
     } else {
-        (Vec::new(), false)
+        Converted::default()
     };
     match lang {
         None if custom.is_some() => println!("shipcraft: test command run as written (filter = \"command\")"),
@@ -125,7 +126,7 @@ pub fn run(repo: &Repo, options: &Options) -> Result<()> {
         }
         Some(lang) => println!("shipcraft: workspace {} with {} suite(s)", lang.name(), suites.len()),
     }
-    for line in &probed {
+    for line in &probed.lines {
         println!("{line}");
     }
     let reviewer = reviewer();
@@ -138,7 +139,7 @@ pub fn run(repo: &Repo, options: &Options) -> Result<()> {
             repo,
             &mut created,
             CONFIG_FILE,
-            &config_text(lang, custom.as_ref(), &suites, named, &reviewer, build.as_deref()),
+            &config_text(lang, custom.as_ref(), &suites, probed.named, &reviewer, build.as_deref()),
         )
     };
     let written =
@@ -240,8 +241,19 @@ pub fn run(repo: &Repo, options: &Options) -> Result<()> {
         );
     }
     let manifests = if local { uncommitted_manifests(repo.root()) } else { String::new() };
-    println!("shipcraft: ready. Commit {CONFIG_FILE}{lefthook}{agents}{briefs}{manifests} and {LOCK_DIR}/;");
-    println!("shipcraft: then write the failing test and stub, and run `{inv} red`.");
+    let list = format!("{CONFIG_FILE}{lefthook}{agents}{briefs}{manifests} and {LOCK_DIR}/");
+    if probed.no_test.is_empty() {
+        println!("shipcraft: ready. Commit {list};");
+        println!("shipcraft: then write the failing test and stub, and run `{inv} red`.");
+    } else {
+        // Item 167: a suite that runs no test cannot start a RED.
+        println!(
+            "shipcraft: not ready: {} suite(s) run no test: {}. In {CONFIG_FILE}, set the root and command that run them, or fix what vitest reports;",
+            probed.no_test.len(),
+            probed.no_test.join(", ")
+        );
+        println!("shipcraft: then commit {list}, write the failing test and stub, and run `{inv} red`.");
+    }
     if let Some(line) = ci_line(ci) {
         println!("{line}");
     }

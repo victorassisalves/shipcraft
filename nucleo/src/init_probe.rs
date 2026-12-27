@@ -5,6 +5,7 @@
 //! only when the answer names one project that is safe to write and lies inside
 //! the suite's folder.
 
+use crate::init_try::{self, Verdict};
 use crate::lang::Profile;
 use crate::red::one_line;
 use crate::suite::shell_quote;
@@ -28,65 +29,113 @@ const UNSAFE: &str = "its vitest project name is not one shipcraft writes in a c
 const OUTSIDE: &str = "its vitest project also lists files outside it";
 const BAD_FOLDER: &str = "its folder name cannot be written in a glob";
 
-/// One entry of the answer: the file (canonical when possible) and its project name.
-struct Entry {
-    file: PathBuf,
-    name: String,
+/// One entry of the answer: the file (canonical when possible), its path as the
+/// answer gives it, and its project name.
+pub(crate) struct Entry {
+    pub(crate) file: PathBuf,
+    pub(crate) text: String,
+    pub(crate) name: String,
 }
 
-/// Converts the vitest suites of a workspace when the probe allows it. Returns
-/// the lines to print after the workspace line, and whether a suite converted
-/// (then the config is written in the `[[suite]]` form).
-pub fn convert(root: &Path, suites: &mut [(String, String, Profile)]) -> (Vec<String>, bool) {
+/// What the probe, and item 167's tries after it, leave to `init`.
+#[derive(Default)]
+pub struct Converted {
+    /// The lines to print after the workspace line.
+    pub lines: Vec<String>,
+    /// A suite converted: the config is written in the `[[suite]]` form.
+    pub named: bool,
+    /// Item 167: the suites tried that run no test, as messages show them.
+    pub no_test: Vec<String>,
+}
+
+/// Converts the vitest suites of a workspace when the probe, or a try (item
+/// 167), allows it.
+pub fn convert(root: &Path, suites: &mut [(String, String, Profile)]) -> Converted {
+    let mut done = Converted::default();
     let candidates: Vec<usize> = (0..suites.len()).filter(|&i| suites[i].2.runner == "vitest").collect();
     if candidates.is_empty() || !triggered(root) {
-        return (Vec::new(), false);
+        return done;
     }
     let entries = match probe(root) {
         Ok(entries) => entries,
         Err(how) => {
-            return (
-                vec![format!(
-                    "shipcraft: suites run inside their packages: `vitest list` {how}; the root vitest config does not apply to them"
-                )],
-                false,
-            )
+            done.lines.push(format!(
+                "shipcraft: suites run inside their packages: `vitest list` {how}; the root vitest config does not apply to them"
+            ));
+            return done;
         }
     };
     let base = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-    let mut lines = Vec::new();
-    let mut any = false;
+    let mut tried = init_try::run(root, &base, suites, &entries);
     for i in candidates {
         let (name, dir, profile) = &mut suites[i];
         let shown = one_line(name);
+        let verdict = tried.remove(&i);
+        if let Some(Verdict::Converts { own_vite }) = verdict {
+            let instead = if own_vite { " and its own vite config does not" } else { "" };
+            done.lines.push(format!(
+                "shipcraft: suite {shown} runs from the repository root on {}, so the root vitest config applies{instead}",
+                one_line(&init_try::folder_arg(dir))
+            ));
+            root_form(dir, &init_try::run_arg(dir), profile);
+            *dir = ".".to_string();
+            done.named = true;
+            continue;
+        }
         match judge(&base, dir, &entries) {
             Ok(project) => {
-                lines.push(format!(
+                done.lines.push(format!(
                     "shipcraft: suite {shown} runs from the repository root with --project={}, so the root vitest config applies",
                     one_line(&project)
                 ));
-                root_form(dir, &project, profile);
+                root_form(dir, &format!("--project={project}"), profile);
                 *dir = ".".to_string();
-                any = true;
+                done.named = true;
             }
-            Err(why) => lines.push(format!("shipcraft: suite {shown} runs inside its package: {why}")),
+            Err(why) => done.lines.push(format!("shipcraft: suite {shown} runs inside its package: {why}")),
+        }
+        match verdict {
+            Some(Verdict::NotTried(how)) => {
+                done.lines.push(format!("shipcraft: suite {shown} was not tried: {how}"));
+            }
+            Some(Verdict::RunsNoTest) => {
+                done.lines.push(format!(
+                    "shipcraft: suite {shown} runs no test: run `npx --no -- vitest run` in {} to see why",
+                    one_line(dir)
+                ));
+                done.no_test.push(shown);
+            }
+            Some(Verdict::Converts { .. } | Verdict::Keeps) | None => {}
         }
     }
-    (lines, any)
+    done
+}
+
+/// The names of point 1, every stem in every extension.
+pub(crate) fn config_names() -> impl Iterator<Item = String> {
+    STEMS.iter().flat_map(|stem| EXTS.iter().map(move |ext| format!("{stem}.{ext}")))
 }
 
 /// Point 1: a regular file (never followed) at the root with a vitest config name.
 fn triggered(root: &Path) -> bool {
-    STEMS.iter().any(|stem| {
-        EXTS.iter().any(|ext| root.join(format!("{stem}.{ext}")).symlink_metadata().is_ok_and(|m| m.is_file()))
-    })
+    config_names().any(|name| root.join(name).symlink_metadata().is_ok_and(|m| m.is_file()))
+}
+
+/// Point 2: the entries that belong to the suite in `dir`.
+pub(crate) fn belonging<'a>(base: &Path, dir: &str, entries: &'a [Entry]) -> Vec<&'a Entry> {
+    let folder = base.join(dir);
+    entries.iter().filter(|e| e.file.starts_with(&folder)).collect()
+}
+
+/// Point 3: a folder path a glob reads literally.
+pub(crate) fn literal(dir: &str) -> bool {
+    dir.chars().all(|c| !matches!(c, '*' | '?' | '[' | ']' | '{' | '}' | '!' | '(' | ')') && !c.is_control())
 }
 
 /// Point 3: the project the suite converts to, or the reason it does not.
 fn judge(base: &Path, dir: &str, entries: &[Entry]) -> Result<String, &'static str> {
     let folder = base.join(dir);
-    let inside = |e: &&Entry| e.file.starts_with(&folder);
-    let mine: Vec<&Entry> = entries.iter().filter(inside).collect();
+    let mine = belonging(base, dir, entries);
     let Some(first) = mine.first() else { return Err(NONE) };
     let project = first.name.clone();
     if mine.iter().any(|e| e.name != project) {
@@ -99,23 +148,30 @@ fn judge(base: &Path, dir: &str, entries: &[Entry]) -> Result<String, &'static s
     if entries.iter().any(|e| e.name.eq_ignore_ascii_case(&project) && !e.file.starts_with(&folder)) {
         return Err(OUTSIDE);
     }
-    let literal = |c: char| !matches!(c, '*' | '?' | '[' | ']' | '{' | '}' | '!' | '(' | ')') && !c.is_control();
-    if !dir.chars().all(literal) {
+    if !literal(dir) {
         return Err(BAD_FOLDER);
     }
     Ok(project)
 }
 
-/// Point 4: the command with `--project=<project>` right after `run`, globs
-/// prefixed with the folder, and the check entering the package.
-fn root_form(dir: &str, project: &str, profile: &mut Profile) {
-    profile.command = profile.command.replacen("vitest run ", &format!("vitest run --project={project} "), 1);
+/// Point 4: the command with `chosen` (`--project=<project>`, or item 167's
+/// folder) right after `run`, globs prefixed with the folder, and the check
+/// entering the package.
+fn root_form(dir: &str, chosen: &str, profile: &mut Profile) {
+    profile.command = profile.command.replacen("vitest run ", &format!("vitest run {chosen} "), 1);
     profile.globs = profile.globs.iter().map(|g| format!("{dir}/{g}")).collect();
     if profile.check.is_some() {
-        let target = format!("./{dir}");
-        let plain = target.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-'));
-        let target = if plain { target } else { shell_quote(&target) };
-        profile.check = Some(format!("cd {target} && npx --no -- tsc --noEmit"));
+        profile.check = Some(format!("cd {} && npx --no -- tsc --noEmit", word(format!("./{dir}"))));
+    }
+}
+
+/// A path as a command holds it: shell-quoted only when it needs it.
+pub(crate) fn word(path: String) -> String {
+    let plain = path.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-'));
+    if plain {
+        path
+    } else {
+        shell_quote(&path)
     }
 }
 
@@ -182,8 +238,8 @@ fn probe(root: &Path) -> Result<Vec<Entry>, String> {
     }
 }
 
-/// Kills the probe's whole group, and reaps its leader.
-fn stop(child: &mut std::process::Child) {
+/// Kills the command's whole group, and reaps its leader.
+pub(crate) fn stop(child: &mut std::process::Child) {
     if let Err(e) = crate::processo::kill_group(child.id()) {
         eprintln!("shipcraft: could not stop the process group {}: {e}", child.id());
     }
@@ -193,7 +249,7 @@ fn stop(child: &mut std::process::Child) {
 
 /// A JSON array of objects, each with an absolute string `file`; anything
 /// else rejects the whole answer.
-fn parse(bytes: &[u8]) -> Option<Vec<Entry>> {
+pub(crate) fn parse(bytes: &[u8]) -> Option<Vec<Entry>> {
     let text = std::str::from_utf8(bytes).ok()?;
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
     let mut entries = Vec::new();
@@ -205,8 +261,9 @@ fn parse(bytes: &[u8]) -> Option<Vec<Entry>> {
             return None;
         }
         let name = object.get("projectName").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+        let text = file.to_string();
         let file = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        entries.push(Entry { file, name });
+        entries.push(Entry { file, text, name });
     }
     Some(entries)
 }
@@ -216,7 +273,7 @@ mod tests {
     use super::*;
 
     fn entry(file: &str, name: &str) -> Entry {
-        Entry { file: PathBuf::from(file), name: name.to_string() }
+        Entry { file: PathBuf::from(file), text: file.to_string(), name: name.to_string() }
     }
 
     #[test]
