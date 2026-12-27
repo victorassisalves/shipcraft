@@ -74,9 +74,25 @@ fn the_sample_is_the_first_three_files_once_each() {
     let alias = Entry { text: "/r/a-alias.ts".to_string(), ..entry("/r/z.ts") };
     let all = [entry("/r/z.ts"), entry("/r/c.ts"), alias, entry("/r/B.ts"), entry("/r/d.ts")];
     let mine: Vec<&Entry> = all.iter().collect();
-    let texts: Vec<&str> = sample(&mine).iter().map(|e| e.text.as_str()).collect();
+    let texts: Vec<&str> = sample(Path::new("/r"), &mine).iter().map(|e| e.text.as_str()).collect();
     assert_eq!(texts, ["/r/B.ts", "/r/a-alias.ts", "/r/c.ts"]);
-    assert_eq!(sample(&mine[..1]).len(), 1);
+    assert_eq!(sample(Path::new("/r"), &mine[..1]).len(), 1);
+}
+
+#[test]
+fn a_file_whose_path_another_contains_is_left_out_of_the_sample() {
+    let texts = |files: &[&str]| {
+        let all: Vec<Entry> = files.iter().map(|f| entry(&format!("/r/p/{f}"))).collect();
+        let sampled = sample(Path::new("/r/p"), &all.iter().collect::<Vec<_>>());
+        sampled.iter().map(|e| e.text["/r/p/".len()..].to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(texts(&["a.test.ts", "a.test.tsx", "b.test.ts", "b.test.tsx"]), ["a.test.tsx", "b.test.tsx"]);
+    assert_eq!(texts(&["src/b.test.ts", "lib/src/B.test.ts"]), ["lib/src/B.test.ts"]);
+    // The ones left out do not count towards the three.
+    assert_eq!(texts(&["a.ts", "a.tsx", "b.ts", "c.ts", "d.ts"]), ["a.tsx", "b.ts", "c.ts"]);
+    // Only the path from the suite's folder counts, and equal but for case is not longer.
+    assert_eq!(texts(&["p/x.ts", "x.test.ts"]), ["p/x.ts", "x.test.ts"]);
+    assert_eq!(texts(&["A.ts", "a.ts"]), ["A.ts", "a.ts"]);
 }
 
 #[test]

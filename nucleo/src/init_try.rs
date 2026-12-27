@@ -104,7 +104,7 @@ pub(crate) fn run(
     );
     let mut runner = Runner { limit: LIMIT, passed: false };
     for (i, dir, profile, mine) in tried {
-        let sample = sample(&mine);
+        let sample = sample(&base.join(dir), &mine);
         let (folder, command) = (root.join(dir), profile.command.as_str());
         let verdict = match nearer_config(root, dir) {
             Nearer::Vite => {
@@ -143,11 +143,19 @@ fn nearer_config(root: &Path, dir: &str) -> Nearer {
 }
 
 /// The suite's first files, in byte order of the answer's text, each file once.
-fn sample<'a>(mine: &[&'a Entry]) -> Vec<&'a Entry> {
+/// Vitest runs every file whose path contains the text it gets, ignoring case,
+/// so a file is left out when its path from `folder` is part of another's.
+fn sample<'a>(folder: &Path, mine: &[&'a Entry]) -> Vec<&'a Entry> {
+    let key = |e: &Entry| e.file.strip_prefix(folder).unwrap_or(&e.file).to_string_lossy().to_lowercase();
+    let keys: Vec<String> = mine.iter().map(|e| key(e)).collect();
+    let alone = |e: &&Entry| {
+        let own = key(e);
+        !keys.iter().any(|other| other.len() > own.len() && other.contains(&own))
+    };
     let mut sorted = mine.to_vec();
     sorted.sort_by(|a, b| a.text.cmp(&b.text));
     let mut seen = BTreeSet::new();
-    sorted.into_iter().filter(|e| seen.insert(&e.file)).take(SAMPLE).collect()
+    sorted.into_iter().filter(|e| seen.insert(&e.file)).filter(alone).take(SAMPLE).collect()
 }
 
 /// A folder the converted form cannot hold: a glob would not read it
