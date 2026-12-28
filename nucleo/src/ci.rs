@@ -14,6 +14,7 @@ use crate::contract::{
 use crate::docs;
 use crate::gh;
 use crate::git::{short, Repo, Snapshot};
+use crate::load_failure;
 use crate::lock::{lock_files, LockFiles};
 use crate::medicao;
 use crate::refusal::{failed, refuse, Result};
@@ -41,6 +42,7 @@ pub fn run(repo: &Repo, base: &str, pr: bool, row: &mut medicao::CiRow) -> Resul
     if base_config.is_none() && head_config.is_some() {
         println!("shipcraft: the base {} has no {CONFIG_FILE}, so this range is judged by HEAD's (a first install is judged by the config it adds).", short(&base));
     }
+    let by_base = base_config.is_some();
     let Some(config) = base_config.or(head_config) else {
         return crate::config::no_config();
     };
@@ -117,6 +119,11 @@ pub fn run(repo: &Repo, base: &str, pr: bool, row: &mut medicao::CiRow) -> Resul
     if !cycle_open && !report.is_green() {
         // Item 97: the row names the cases, from the report already read.
         row.failed = Some(report.not_green());
+        // Item 168: a suite that ran no test needs another way out.
+        let silent = load_failure::suites(&config, &report);
+        if !silent.is_empty() {
+            return load_failure::refusal(&silent, &config, by_base, copy.is_some());
+        }
         return refuse(
             "suite-red",
             "the suite fails at HEAD and there is no open cycle",

@@ -103,7 +103,7 @@ Edge cases are fixed by the acceptance battery (`acceptance/`).
 
 ### What CI re-checks
 
-`shipcraft ci --base <ref>` checks every commit of `<base>..HEAD` against the same rules (hashes, lock state, config, integration files). On HEAD only, it runs `[build]`, each suite's `check`, then the full suite. It does not install dependencies. It also refuses a green suite with a lock still open (`lock-not-closed`: the hook was skipped) and a failing suite with no open cycle (`suite-red`: this is where an old test broken by GREEN shows up).
+`shipcraft ci --base <ref>` checks every commit of `<base>..HEAD` against the same rules (hashes, lock state, config, integration files). On HEAD only, it runs `[build]`, each suite's `check`, then the full suite. It does not install dependencies. It also refuses a green suite with a lock still open (`lock-not-closed`: the hook was skipped) and a failing suite with no open cycle (`suite-red`: this is where an old test broken by GREEN shows up; when every case a suite reported is a file or package that did not load, the refusal says that suite ran no test, item 168).
 
 ## 3. Commands
 
@@ -375,6 +375,7 @@ Nothing else changes: refusals and errors print no such line, and exit codes, st
 - [The project's review guide (item 102)](spec/item-102.md)
 - [The review gets the spec files the change touches (item 161)](spec/item-161.md)
 - [A `suite-red` row names the failing cases (item 97)](spec/item-97.md)
+- [`ci` says when a suite ran no test (item 168)](spec/item-168.md)
 - [Shipcraft's own lint and format check (item 111)](spec/item-111.md)
 - [The acceptance battery writes no git config outside its work folder (item 157)](spec/item-157.md)
 - [The repository releases on its own, and the battery's status goes to origin (item 162)](spec/item-162.md)
@@ -521,7 +522,7 @@ Output from a project command that `shipcraft` passes through always ends before
 | `review-github` | `review = "github"` is reserved and not available. |
 | `review-off` | `review` was asked for, but review is off in the base config. |
 | `shipcraft-min` | The config requires a newer `shipcraft`. |
-| `suite-red` | The suite fails at HEAD with no open cycle. |
+| `suite-red` | The suite fails at HEAD with no open cycle. When every case a suite reported is a file or package that did not load, the text says so (item 168). |
 | `suite-without-tests` | At RED, a suite with failing cases matches no test file. |
 | `test-changed` | A locked test changed after RED. |
 | `uninstall-lock-open` | `uninstall` with a lock in `.shipcraft/locks/` not closed (item 143). |
@@ -590,4 +591,4 @@ These gaps are known and open. The ones marked *CI* are caught by `shipcraft ci`
 
 ## 11. Versioning
 
-`shipcraft` follows semantic versioning. This contract is **2.102.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
+`shipcraft` follows semantic versioning. This contract is **2.103.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
