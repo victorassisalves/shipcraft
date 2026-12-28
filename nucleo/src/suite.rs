@@ -5,6 +5,7 @@ use crate::config::{Config, Filtra, Suite};
 use crate::git::HOOK_GIT_ENV;
 use crate::glob;
 use crate::junit::{Outcome, Report};
+use crate::load_failure::ASK_JEST;
 use crate::narrow::Fallback;
 use crate::python_env;
 use crate::refusal::{failed, refuse, Result};
@@ -77,7 +78,10 @@ pub const STEP_VAR: &str = "SHIPCRAFT_STEP";
 pub enum Step {
     Hook,
     RedNarrowed,
+    /// `red`'s full first run.
     Red,
+    /// `red`'s second run, of the failing cases only.
+    RedSecond,
     Ci,
 }
 
@@ -86,7 +90,7 @@ impl Step {
         match self {
             Step::Hook => "hook",
             Step::RedNarrowed => "red-narrowed",
-            Step::Red => "red",
+            Step::Red | Step::RedSecond => "red",
             Step::Ci => "ci",
         }
     }
@@ -490,6 +494,10 @@ fn shell_with(
     sh.envs(vars.iter().map(|(var, path)| (var, path)));
     if let Some(step) = step {
         sh.env(STEP_VAR, step.value());
+        // Item 169: only a run of the whole suite.
+        if matches!(step, Step::Red | Step::Ci) {
+            sh.env(ASK_JEST.0, ASK_JEST.1);
+        }
     }
     if clean {
         // A test that calls git finds its repository from its folder (items 14, 57).

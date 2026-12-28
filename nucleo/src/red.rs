@@ -821,7 +821,7 @@ fn confirm(
                 present: present.clone(),
                 tmp: tmp.to_path_buf(),
             };
-            if let Ok((report, _)) = suite::run_red(repo.root(), false, config, &locked, suite::Step::Red)? {
+            if let Ok((report, _)) = suite::run_red(repo.root(), false, config, &locked, suite::Step::RedSecond)? {
                 dropped.extend(locked.cases.into_iter().filter(|case| report.outcome(case) == Some(Outcome::Passed)));
             }
         }

@@ -128,7 +128,7 @@ pub fn run(repo: &Repo, base: &str, pr: bool, row: &mut medicao::CiRow) -> Resul
             "suite-red",
             "the suite fails at HEAD and there is no open cycle",
             "outside an open cycle the suite stays green; a new failing test starts with RED",
-            "fix the code, or open the new test cycle with `shipcraft red`",
+            load_failure::next(report.jest_files(), copy.is_some()),
         );
     }
     passed(repo, &base, &config)
