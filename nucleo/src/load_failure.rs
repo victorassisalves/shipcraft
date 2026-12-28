@@ -1,13 +1,15 @@
 //! Item 168: a suite that ran no test, because every file or package it
 //! reported failed to load, and what `ci` says of it. Item 169: jest's files
-//! that did not load, which `jest-junit` reports only when asked.
+//! that did not load, which `jest-junit` reports only when asked. Item 170:
+//! vitest's files that failed outside any test, which `red` refuses to lock.
 
 use crate::config::Config;
 use crate::junit::{case_id, Report};
-use crate::red::one_line;
+use crate::lock::Lock;
+use crate::red::{one_line, stub_hint};
 use crate::refusal::{refuse, short_list, Result};
 use roxmltree::Node;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// What a failure of a file that did load starts with, in its type or its text.
 const LOADED: [&str; 2] = ["AssertionError", "TypeCheckError"];
@@ -33,10 +35,7 @@ fn load_failure(case: Node) -> bool {
     let with = |tag: &'static str| case.children().filter(move |child| child.has_tag_name(tag));
     let failures: Vec<Node> = with("failure").collect();
     let name = case.attribute("name").unwrap_or("");
-    let vitest = !failures.is_empty()
-        && with("error").next().is_none()
-        && names_its_file(case, name)
-        && !failures.iter().any(|failure| says_it_loaded(*failure));
+    let vitest = vitest_file(case) && !failures.iter().any(|failure| says_it_loaded(*failure));
     let pytest = with("error").any(|error| error.attribute("message") == Some("collection failure"));
     let go = name == "TestMain" && !failures.is_empty() && failures.iter().all(|failure| not_built(&text_of(*failure)));
     vitest || pytest || go || jest_file(case)
@@ -53,6 +52,23 @@ fn jest_file(case: Node) -> bool {
 pub fn jest_files(cases: &[Node]) -> BTreeSet<String> {
     let files = cases.iter().filter(|case| jest_file(**case));
     files.map(|case| case_id(JEST_FILE, case.attribute("name").unwrap_or(""))).collect()
+}
+
+/// Vitest's case for a file that failed outside its tests, loaded or not.
+fn vitest_file(case: Node) -> bool {
+    let has = |tag: &str| case.children().any(|child| child.has_tag_name(tag));
+    has("failure") && !has("error") && names_its_file(case, case.attribute("name").unwrap_or(""))
+}
+
+/// Item 170: the id and the `classname` of each case with that shape.
+pub fn vitest_files(cases: &[Node]) -> BTreeSet<(String, String)> {
+    let files = cases.iter().filter(|case| vitest_file(**case));
+    files
+        .map(|case| {
+            let classname = case.attribute("classname").unwrap_or("");
+            (case_id(classname, case.attribute("name").unwrap_or("")), classname.to_string())
+        })
+        .collect()
 }
 
 /// Vitest's case for a file: `classname` is the name of its `<testsuite>`,
@@ -119,11 +135,67 @@ pub fn next(files: usize, copied: bool) -> String {
     next
 }
 
+/// Item 170: the `red` that refuses, for what its `Next` says to run.
+#[derive(Clone, Copy)]
+pub enum Again<'a> {
+    Red,
+    Replace,
+    /// With HEAD's open lock, whose cases a redo cannot drop.
+    Redo(&'a Lock),
+}
+
+/// Item 170, point 1: the cases of `failing` that are a file, not a test: one
+/// `<testcase>` of the id has vitest's shape for a file, and its `classname`
+/// is a path of `files` (what the lock is about to hold) or its end after a `/`.
+fn file_cases(report: &Report, files: &BTreeMap<String, String>, failing: &[String]) -> Vec<String> {
+    let locked = |name: &str| {
+        files.keys().any(|path| path.strip_suffix(name).is_some_and(|rest| rest.is_empty() || rest.ends_with('/')))
+    };
+    failing.iter().filter(|id| report.vitest_files(id).any(locked)).cloned().collect()
+}
+
+/// Item 170, point 2: `file-failed` when `red` would lock a file case as failing.
+pub fn refuse_file_cases(
+    config: &Config,
+    report: &Report,
+    files: &BTreeMap<String, String>,
+    failing: &[String],
+    all: bool,
+    again: Again,
+) -> Result<()> {
+    let cases = file_cases(report, files, failing);
+    if cases.is_empty() {
+        return Ok(());
+    }
+    let shown: Vec<String> = cases.iter().map(|id| one_line(id)).collect();
+    let held = matches!(again, Again::Redo(old) if cases.iter().any(|case| old.cases.contains(case)));
+    let run = match again {
+        Again::Red => "run `shipcraft red` again",
+        Again::Replace => "run `shipcraft red --replace --reason \"<why>\"` again",
+        Again::Redo(_) if held => {
+            "run `shipcraft red --replace --reason \"<why>\"`, or, if a commit after the RED changed more than Markdown, open the new RED on a new branch from the base"
+        }
+        Again::Redo(_) => "run `shipcraft red --redo` again",
+    };
+    // A redo leaves out no case of HEAD's lock, with `--all` or not.
+    let all = if all && !held { "; without --all, red leaves out the files this RED did not change" } else { "" };
+    refuse(
+        "file-failed",
+        format!("the suite failed outside any test in: {}", short_list(&shown)),
+        "vitest reports a test file as a case only while the file fails outside its tests (an import, a syntax error, no test, a hook or an assertion at its top level), so a lock on it could never close",
+        format!(
+            "read the file's error in the suite's output and fix its cause: for a missing module, {}; move an assertion or a hook at the file's top level into a test; rename a test that has its file's path as its name; then {run}{all}",
+            stub_hint(config)
+        ),
+    )
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{next, refusal, suites};
+    use super::{file_cases, next, refusal, refuse_file_cases, suites, Again};
     use crate::config::Config;
     use crate::junit::Report;
+    use crate::lock::{Fix, Kind, Lock};
     use crate::refusal::Stop;
 
     const VITEST: &str = r#"<testcase classname="test/a.test.ts" name="test/a.test.ts" time="0"><failure message="Failed to load url ./x" type="Error">Error: Failed to load url ./x</failure></testcase>"#;
@@ -315,6 +387,115 @@ mod tests {
         ] {
             assert!(!silent(&format!("{VITEST}{other}")), "{other}");
             assert!(!silent(&format!("{other}{VITEST}")), "{other}");
+        }
+    }
+
+    /// What the lock is about to hold: these paths.
+    fn locked(paths: &[&str]) -> std::collections::BTreeMap<String, String> {
+        paths.iter().map(|path| (path.to_string(), String::new())).collect()
+    }
+
+    /// The file cases among every failing case of the report.
+    fn files_of(report: &Report, paths: &[&str]) -> Vec<String> {
+        file_cases(report, &locked(paths), &report.cases_with(crate::junit::Outcome::Failed))
+    }
+
+    #[test]
+    fn a_file_case_names_a_locked_file() {
+        const ID: &str = "test/a.test.ts::test/a.test.ts";
+        let named = |name: &str, paths: &[&str]| files_of(&parsed(name, VITEST), paths);
+        assert_eq!(named("test/a.test.ts", &["test/a.test.ts"]), [ID]);
+        assert_eq!(named("test/a.test.ts", &["apps/web/test/a.test.ts", "z"]), [ID]);
+        assert!(named("other", &["test/a.test.ts"]).is_empty());
+        for path in ["mytest/a.test.ts", "test/a.test.tsx", "Test/a.test.ts", "a.test.ts"] {
+            assert!(named("test/a.test.ts", &[path]).is_empty(), "{path}");
+        }
+        // The failure's type and text do not count, unlike item 168's shape.
+        let top = parsed("test/a.test.ts", &vitest(r#"<failure type="AssertionError">x</failure>"#));
+        assert_eq!(files_of(&top, &["test/a.test.ts"]), [ID]);
+        assert_eq!(top.ran_no_test(), [false]);
+        // A crate with a root test of its name.
+        let nextest = parsed("adder", r#"<testcase classname="adder" name="adder"><failure/></testcase>"#);
+        assert!(files_of(&nextest, &["tests/adder.rs"]).is_empty());
+        // A project's file, whose name is the end of its classname.
+        let project = |name: &str| {
+            let case = format!(r#"<testcase classname="packages/a/t/a.js" name="{name}"><failure/></testcase>"#);
+            files_of(&parsed("packages/a/t/a.js", &case), &["packages/a/t/a.js"]).len()
+        };
+        assert_eq!((project("t/a.js"), project("/a.js"), project("neu"), project("")), (1, 0, 0, 0));
+    }
+
+    #[test]
+    fn a_file_case_is_a_failed_id_that_red_would_lock() {
+        let paths = &["test/a.test.ts"];
+        // The same id also passes; its worst outcome is the failure.
+        let twice = parsed("test/a.test.ts", &format!("{VITEST}{}", vitest("")));
+        assert_eq!(files_of(&twice, paths).len(), 1);
+        let error = parsed("test/a.test.ts", &format!("{VITEST}{}", vitest("<error/>")));
+        assert!(files_of(&error, paths).is_empty());
+        assert!(files_of(&parsed("test/a.test.ts", &vitest("<failure/><error/>")), paths).is_empty());
+        // Item 81 left it out.
+        assert!(file_cases(&twice, &locked(paths), &["t::other".to_string()]).is_empty());
+        // The suite's prefix, and the narrowed run's reduction.
+        let mut all = Report::empty();
+        all.absorb("web", parsed("test/a.test.ts", VITEST));
+        all.absorb("api", parsed("test/a.test.ts", VITEST));
+        const API: &str = "api:test/a.test.ts::test/a.test.ts";
+        assert_eq!(files_of(&all, paths), [API, "web:test/a.test.ts::test/a.test.ts"]);
+        assert_eq!(files_of(&all.only(&[API.to_string()].into()), paths), [API]);
+    }
+
+    /// The refusal for a report of these files, each failing outside its tests.
+    fn file_failed(files: &[&str], all: bool, again: Again) -> String {
+        let mut report = Report::empty();
+        for file in files {
+            let case = format!(r#"<testcase classname="{file}" name="{file}"><failure/></testcase>"#);
+            report.absorb("", parsed(file, &case));
+        }
+        let failing = report.cases_with(crate::junit::Outcome::Failed);
+        let config = Config::parse("lang = \"node\"\ntest_command = \"c {junit}\"").unwrap();
+        match refuse_file_cases(&config, &report, &locked(files), &failing, all, again) {
+            Err(Stop::Refused(r)) => {
+                assert_eq!(r.code, "file-failed");
+                r.to_string()
+            }
+            _ => panic!("not a refusal"),
+        }
+    }
+
+    #[test]
+    fn file_failed_prints_three_lines() {
+        assert_eq!(
+            file_failed(&["b.js"], false, Again::Red),
+            "shipcraft refused: the suite failed outside any test in: b.js::b.js\n\
+             Why: vitest reports a test file as a case only while the file fails outside its tests (an import, a syntax error, no test, a hook or an assertion at its top level), so a lock on it could never close\n\
+             Next: read the file's error in the suite's output and fix its cause: for a missing module, create the stub: export the function with the right signature and body `throw new Error(\"not implemented\")`; move an assertion or a hook at the file's top level into a test; rename a test that has its file's path as its name; then run `shipcraft red` again"
+        );
+        let cut = file_failed(&["d.js", "b.js", "a.js", "c.js"], false, Again::Red);
+        assert!(cut.contains(" in: a.js::a.js, b.js::b.js, c.js::c.js and 1 more\n"), "{cut}");
+    }
+
+    #[test]
+    fn file_failed_says_which_red_to_run() {
+        let fix = Fix { kind: Kind::Feature, reported_at: None, fixes_release: None };
+        let holding = |cases: &[&str]| {
+            let cases: Vec<String> = cases.iter().map(|case| case.to_string()).collect();
+            Lock::open(locked(&[]), cases.clone(), cases, Vec::new(), fix.clone())
+        };
+        const ALL: &str = "; without --all, red leaves out the files this RED did not change";
+        const HELD: &str = "; then run `shipcraft red --replace --reason \"<why>\"`, or, if a commit after the RED changed more than Markdown, open the new RED on a new branch from the base";
+        // Held by HEAD's lock, though cut from the printed list.
+        let (held, other) = (holding(&["d.js::d.js"]), holding(&["a.js::neu"]));
+        for (again, end) in [
+            (Again::Red, "; then run `shipcraft red` again"),
+            (Again::Replace, "; then run `shipcraft red --replace --reason \"<why>\"` again"),
+            (Again::Redo(&other), "; then run `shipcraft red --redo` again"),
+            (Again::Redo(&held), HELD),
+        ] {
+            let printed = |all: bool| file_failed(&["a.js", "b.js", "c.js", "d.js"], all, again);
+            assert!(printed(false).ends_with(end), "{}", printed(false));
+            let all = if end == HELD { "" } else { ALL };
+            assert!(printed(true).ends_with(&format!("{end}{all}")), "{}", printed(true));
         }
     }
 
