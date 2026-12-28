@@ -103,7 +103,7 @@ Edge cases are fixed by the acceptance battery (`acceptance/`).
 
 ### What CI re-checks
 
-`shipcraft ci --base <ref>` checks every commit of `<base>..HEAD` against the same rules (hashes, lock state, config, integration files). On HEAD only, it runs `[build]`, each suite's `check`, then the full suite. It does not install dependencies. It also refuses a green suite with a lock still open (`lock-not-closed`: the hook was skipped) and a failing suite with no open cycle (`suite-red`: this is where an old test broken by GREEN shows up; when a suite ran no test at all, the refusal says so and points at its root and command, item 168).
+`shipcraft ci --base <ref>` checks every commit of `<base>..HEAD` against the same rules (hashes, lock state, config, integration files). On HEAD only, it runs `[build]`, each suite's `check`, then the full suite. It does not install dependencies. It also refuses a green suite with a lock still open (`lock-not-closed`: the hook was skipped) and a failing suite with no open cycle (`suite-red`: this is where an old test broken by GREEN shows up; when every case a suite reported is a file or package that did not load, the refusal says that suite ran no test, item 168).
 
 ## 3. Commands
 
@@ -522,7 +522,7 @@ Output from a project command that `shipcraft` passes through always ends before
 | `review-github` | `review = "github"` is reserved and not available. |
 | `review-off` | `review` was asked for, but review is off in the base config. |
 | `shipcraft-min` | The config requires a newer `shipcraft`. |
-| `suite-red` | The suite fails at HEAD with no open cycle, or a suite ran no test there (item 168; the text differs, the code does not). |
+| `suite-red` | The suite fails at HEAD with no open cycle. When every case a suite reported is a file or package that did not load, the text says so (item 168). |
 | `suite-without-tests` | At RED, a suite with failing cases matches no test file. |
 | `test-changed` | A locked test changed after RED. |
 | `uninstall-lock-open` | `uninstall` with a lock in `.shipcraft/locks/` not closed (item 143). |
