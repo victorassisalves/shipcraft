@@ -21,6 +21,9 @@ pub struct Report {
     ran_no_test: Vec<bool>,
     /// Item 169: the ids of the test files jest could not run.
     jest_files: BTreeSet<String>,
+    /// Item 170: the id and the `classname` of each case with the shape of a
+    /// file vitest reports, whatever the id's merged outcome.
+    vitest_files: BTreeSet<(String, String)>,
 }
 
 impl Report {
@@ -52,11 +55,18 @@ impl Report {
         let names = names.into_iter().map(|(c, n)| (c.to_string(), n.to_string())).collect();
         let ran_no_test = vec![load_failure::ran_no_test(&elements)];
         let jest_files = load_failure::jest_files(&elements);
-        Some((Report { cases, groups, ran_no_test, jest_files }, names))
+        let vitest_files = load_failure::vitest_files(&elements);
+        Some((Report { cases, groups, ran_no_test, jest_files, vitest_files }, names))
     }
 
     pub fn empty() -> Report {
-        Report { cases: BTreeMap::new(), groups: BTreeSet::new(), ran_no_test: Vec::new(), jest_files: BTreeSet::new() }
+        Report {
+            cases: BTreeMap::new(),
+            groups: BTreeSet::new(),
+            ran_no_test: Vec::new(),
+            jest_files: BTreeSet::new(),
+            vitest_files: BTreeSet::new(),
+        }
     }
 
     /// Adds another suite's cases; with a suite name, its cases are
@@ -73,6 +83,10 @@ impl Report {
         for id in other.jest_files {
             self.jest_files.insert(if suite.is_empty() { id } else { format!("{suite}:{id}") });
         }
+        for (id, classname) in other.vitest_files {
+            let id = if suite.is_empty() { id } else { format!("{suite}:{id}") };
+            self.vitest_files.insert((id, classname));
+        }
         self.ran_no_test.extend(other.ran_no_test);
     }
 
@@ -85,6 +99,11 @@ impl Report {
     /// Item 169: how many test files jest could not run, each id once.
     pub fn jest_files(&self) -> usize {
         self.jest_files.len()
+    }
+
+    /// Item 170: the `classname`s under which `id` was reported as a file.
+    pub fn vitest_files<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a str> {
+        self.vitest_files.iter().filter(move |(case, _)| case == id).map(|(_, classname)| classname.as_str())
     }
 
     /// Item 52: the failed cases that are a group failure, sorted.
@@ -116,6 +135,7 @@ impl Report {
         self.cases.retain(|id, _| keep.contains(id));
         self.groups.retain(|id| keep.contains(id));
         self.jest_files.retain(|id| keep.contains(id));
+        self.vitest_files.retain(|(id, _)| keep.contains(id));
         self
     }
 

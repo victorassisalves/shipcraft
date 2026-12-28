@@ -5,6 +5,7 @@ use crate::config::{self, Config, CONFIG_FILE};
 use crate::git::{Repo, Snapshot};
 use crate::glob;
 use crate::junit::{Outcome, Report};
+use crate::load_failure::{refuse_file_cases, Again};
 use crate::lock::{lock_files, new_digest, new_lock_path, Fix, Lock, LOCK_DIR};
 use crate::narrow::{self, Chosen, Fallback, Plan};
 use crate::refusal::{failed, refuse, short_list, Result};
@@ -123,6 +124,8 @@ fn first_red(
 
     let files = locked_files(repo, config)?;
     refuse_a_suite_without_tests(repo, config, &files, &failing)?;
+    let again = if replacing.is_some() { Again::Replace } else { Again::Red };
+    refuse_file_cases(config, &report, &files, &failing, all, again)?;
     let (failing, dropped) = confirm(repo, config, &files, failing, "shipcraft red")?;
     // Item 53: hashed as the second run leaves the files.
     let files = locked_files(repo, config)?;
@@ -319,6 +322,7 @@ pub fn redo(
     };
     let files = locked_files(repo, &config)?;
     refuse_a_suite_without_tests(repo, &config, &files, &failing)?;
+    refuse_file_cases(&config, &report, &files, &failing, all, Again::Redo(&old))?;
     let (failing, dropped) = confirm(repo, &config, &files, failing, "shipcraft red --redo")?;
     let files = locked_files(repo, &config)?;
     // Item 75: format 4 keeps its fix fields; a format 2 or 3 lock becomes format 3.
@@ -863,7 +867,7 @@ pub(crate) fn one_line(id: &str) -> String {
         .collect()
 }
 
-fn stub_hint(config: &Config) -> &'static str {
+pub(crate) fn stub_hint(config: &Config) -> &'static str {
     config
         .lang
         .map_or("create the stub: the function exists with the right signature and does nothing yet", |l| l.stub_hint())
