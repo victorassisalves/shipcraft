@@ -423,7 +423,7 @@ A variable is set only when its list is not empty. Every other command `shipcraf
 
 Every suite command `shipcraft` runs also gets `SHIPCRAFT_STEP`, a literal value naming the step that runs it: `hook` (`shipcraft check`, the hook's run), `red-narrowed` (`red`'s narrowed first run, item 55), `red` (every other suite run of `red`, item 53's second run included) or `ci` (`shipcraft ci`), whether or not a list variable is set. No other command `shipcraft` runs gets it, even when inherited. A command can narrow the hook alone with it (item 165).
 
-Every suite command also gets `JEST_JUNIT_REPORT_TEST_SUITE_ERRORS=true`, in place of an inherited value, so `jest-junit` reports a test file that does not load as a failing case instead of leaving it out (item 169). A value the command sets itself wins.
+In a run of the whole suite (`ci`'s, and `red`'s full first run) every suite command also gets `JEST_JUNIT_REPORT_TEST_SUITE_ERRORS=true`, in place of an inherited value, so `jest-junit` reports a test file that does not load as a failing case instead of leaving it out (item 169). A value the command sets itself wins.
 
 - [The suite command learns which step runs it (item 165)](spec/item-165.md)
 - [A jest test file that does not load fails the suite (item 169)](spec/item-169.md)
