@@ -38,6 +38,9 @@ work, tools, acceptance = (Path(p).resolve() for p in (work, tools, acceptance))
 def equal(label, actual, expected):
     assert actual == expected, f'{label}: expected {expected!r}, got {actual!r}'
 
+def strip_ansi(output):
+    return re.sub(rb'\x1b\[[0-?]*[ -/]*[@-~]', b'', output)
+
 def write(path, content):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -259,7 +262,7 @@ body_xml = junit(('test/a.ts', body))
 
 if case == 'real-vitest':
     result, row = ci(git_history(vitest_fixture(missing_setup=True)))
-    equal('two actual Vitest setup failures', result.stderr.count(b'Tests  no tests'), 2)
+    equal('two actual Vitest setup failures', strip_ansi(result.stderr).count(b'Tests  no tests'), 2)
     reason = new_reason.format(2, 'api (root packages/api), web (root packages/web)')
     actual, expected = refusal(result, row, reason, why, suite_next + bare + base_note,
                                ['api:test/a.test.ts::test/a.test.ts', 'web:test/a.test.ts::test/a.test.ts'])
@@ -273,27 +276,28 @@ elif case == 'control-vitest':
 
 elif case == 'real-pytest':
     result, row = ci(git_history(pytest_fixture(broken_import=True)))
-    equal('pytest stopped at the broken import', b'No module named' in result.stderr, True)
+    equal('pytest stopped at the broken import', b'No module named' in strip_ansi(result.stderr), True)
     reason = new_reason.format(1, '. (root .)')
     actual, expected = refusal(result, row, reason, why, top_next + bare + base_note, ['tests.test_b'])
     assert actual == expected, (actual, expected)
 
 elif case == 'control-pytest':
     result, row = ci(git_history(pytest_fixture(broken_import=False)))
-    equal('pytest ran the other modules', b'1 failed, 2 passed' in result.stderr, True)
+    equal('pytest ran the other modules', b'1 failed, 2 passed' in strip_ansi(result.stderr), True)
     actual, expected = refusal(result, row, old_reason, old_why, old_next, ['tests.test_b::test_body168'])
     assert actual == expected, (actual, expected)
 
 elif case == 'real-go':
     result, row = ci(git_history(go_fixture(build_failure=True)))
-    equal('gotestsum compiled both broken packages', result.stderr.count(b'undefined: missing168'), 2)
+    equal('gotestsum compiled both broken packages', strip_ansi(result.stderr).count(b'undefined: missing168'), 2)
     reason = new_reason.format(1, 'go168 (root .)')
     actual, expected = refusal(result, row, reason, why, suite_next + bare + base_note, ['go168:TestMain'])
     assert actual == expected, (actual, expected)
 
 elif case == 'control-go':
     result, row = ci(git_history(go_fixture(build_failure=False)))
-    equal('gotestsum ran both body failures', all(f'body {name} failed'.encode() in result.stderr for name in ('a', 'b')), True)
+    stderr = strip_ansi(result.stderr)
+    equal('gotestsum ran both body failures', all(f'body {name} failed'.encode() in stderr for name in ('a', 'b')), True)
     actual, expected = refusal(result, row, old_reason, old_why, old_next,
                                ['go168:example.com/textutil/a::TestBody168', 'go168:example.com/textutil/b::TestBody168'])
     assert actual == expected, (actual, expected)
