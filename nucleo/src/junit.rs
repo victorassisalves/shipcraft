@@ -21,6 +21,12 @@ pub struct Report {
 impl Report {
     /// None when the text is not a JUnit report.
     pub fn parse(xml: &str) -> Option<Report> {
+        Report::parse_named(xml).map(|(report, _)| report)
+    }
+
+    /// Item 167: `parse`, with the `classname` and `name` of each case as
+    /// written, in document order, which an id joins.
+    pub fn parse_named(xml: &str) -> Option<(Report, Vec<(String, String)>)> {
         let document = roxmltree::Document::parse(xml).ok()?;
         let root = document.root_element().tag_name().name();
         if root != "testsuites" && root != "testsuite" {
@@ -37,7 +43,8 @@ impl Report {
             names.push((classname, name));
         }
         let groups = group_failures(&cases, &names);
-        Some(Report { cases, groups })
+        let names = names.into_iter().map(|(c, n)| (c.to_string(), n.to_string())).collect();
+        Some((Report { cases, groups }, names))
     }
 
     pub fn empty() -> Report {
@@ -137,7 +144,7 @@ fn outcome_of(case: roxmltree::Node) -> Outcome {
     }
 }
 
-fn case_id(classname: &str, name: &str) -> String {
+pub(crate) fn case_id(classname: &str, name: &str) -> String {
     if classname.is_empty() {
         name.to_string()
     } else {

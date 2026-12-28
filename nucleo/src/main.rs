@@ -29,6 +29,7 @@ mod init_husky;
 mod init_msg;
 mod init_probe;
 mod init_tool;
+mod init_try;
 mod install;
 mod inv;
 mod jest_files;

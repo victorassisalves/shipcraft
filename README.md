@@ -112,7 +112,7 @@ With `install.sh` or `cargo install`, step 2 is, in your project (`install.sh` p
 shipcraft init          # detects the language, writes .shipcraft.toml, wires the hook
 ```
 
-Either way, `init` ends with the files to commit (`shipcraft: ready. Commit …`): `.shipcraft.toml`, `.shipcraft/`, and the hook manager's file and `AGENTS.md`/`CLAUDE.md` when it wrote them. Commit all of them, plus `package.json` and its lockfile with the npm install:
+Either way, `init` ends with the files to commit (`shipcraft: ready. Commit …`, or, when a suite it tried runs no test, `shipcraft: not ready` and the suites to fix first): `.shipcraft.toml`, `.shipcraft/`, and the hook manager's file and `AGENTS.md`/`CLAUDE.md` when it wrote them. Commit all of them, plus `package.json` and its lockfile with the npm install:
 
 ```bash
 git add .shipcraft.toml .shipcraft    # plus every other file init listed (AGENTS.md, CLAUDE.md, the hook manager's file),
