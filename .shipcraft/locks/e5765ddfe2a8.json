@@ -1,6 +1,6 @@
 {
   "format": 5,
-  "state": "open",
+  "state": "closed",
   "files": {
     ".shipcraft.toml": "sha256:6ffd33e876d23d96e56d101389dd318c6bc6e5ec492b8b9a25fc8a04e55779f2",
     "acceptance/fixtures/item121/draken-13-expected.json": "sha256:523184fe39b9f4f72cb5d6405db062afeea8e1db9f7742a45b0065fc8f18dfd9",
@@ -580,5 +580,5 @@
   "kind": "fix",
   "reported_at": "2026-12-27T22:11-03:00",
   "fixes_release": "v2.0.0",
-  "seal": "d6c83054db45e8edc42d73968e0b8a894eea02d1f5b1aefc3f9252b6617139e7"
+  "seal": "4571830cc858b803b4c333f1c9248489e79bd68da77cde1086bfe7e519eb4ec5"
 }
