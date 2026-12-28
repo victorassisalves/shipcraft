@@ -36,6 +36,7 @@ mod jest_files;
 mod jsonc;
 mod junit;
 mod lang;
+mod load_failure;
 mod lock;
 mod marca;
 mod medicao;

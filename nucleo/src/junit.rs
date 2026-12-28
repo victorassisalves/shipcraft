@@ -1,5 +1,6 @@
 //! The JUnit report: what happened to each test case.
 
+use crate::load_failure;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Ordered from best to worst, so a case reported twice keeps its worst outcome.
@@ -16,6 +17,8 @@ pub struct Report {
     cases: BTreeMap<String, Outcome>,
     /// Item 52: failed cases that are a vitest block whose tests were all skipped.
     groups: BTreeSet<String>,
+    /// Item 168: whether each report read ran no test, in the order absorbed.
+    ran_no_test: Vec<bool>,
 }
 
 impl Report {
@@ -34,7 +37,8 @@ impl Report {
         }
         let mut cases = BTreeMap::new();
         let mut names = Vec::new();
-        for case in document.descendants().filter(|n| n.has_tag_name("testcase")) {
+        let elements: Vec<_> = document.descendants().filter(|n| n.has_tag_name("testcase")).collect();
+        for &case in &elements {
             let outcome = outcome_of(case);
             let (classname, name) = (case.attribute("classname").unwrap_or(""), case.attribute("name").unwrap_or(""));
             let id = case_id(classname, name);
@@ -44,11 +48,11 @@ impl Report {
         }
         let groups = group_failures(&cases, &names);
         let names = names.into_iter().map(|(c, n)| (c.to_string(), n.to_string())).collect();
-        Some((Report { cases, groups }, names))
+        Some((Report { cases, groups, ran_no_test: vec![load_failure::ran_no_test(&elements)] }, names))
     }
 
     pub fn empty() -> Report {
-        Report { cases: BTreeMap::new(), groups: BTreeSet::new() }
+        Report { cases: BTreeMap::new(), groups: BTreeSet::new(), ran_no_test: Vec::new() }
     }
 
     /// Adds another suite's cases; with a suite name, its cases are
@@ -62,6 +66,13 @@ impl Report {
         for id in other.groups {
             self.groups.insert(if suite.is_empty() { id } else { format!("{suite}:{id}") });
         }
+        self.ran_no_test.extend(other.ran_no_test);
+    }
+
+    /// Item 168: whether each report ran no test: one entry for a report as
+    /// parsed, and one per suite, in order, once absorbed.
+    pub fn ran_no_test(&self) -> &[bool] {
+        &self.ran_no_test
     }
 
     /// Item 52: the failed cases that are a group failure, sorted.
