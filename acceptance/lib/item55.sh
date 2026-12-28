@@ -79,7 +79,11 @@ import json,sys
 from pathlib import Path
 p=Path('.shipcraft.toml'); s=p.read_text(); s=s.replace('test_globs = [','test_globs = ['+json.dumps(sys.argv[1])+', ',1); p.write_text(s)
 PY55CFG
-  i55_commit 'test: existing failing file and support'
+  if [ "$c" = error ]; then
+    must_accept 'commit the error fixture baseline through the hooks' commit commit_all 'test: existing failing file and support'
+  else
+    i55_commit 'test: existing failing file and support'
+  fi
   remote_setup
   BASE=$(head_rev)
   git checkout -qb feature/item55
@@ -139,16 +143,28 @@ SH55
     base) run_cmd shipcraft red --base "$BASE" ;;
     redo) run_cmd shipcraft red --redo ;;
     redo-base) run_cmd shipcraft red --redo --base nonexisting55 ;;
+    error)
+      if [ "$LP" = node ]; then
+        run_cmd sh -c 'exec shipcraft red 2>"$1"' sh "$CW/file-failure.stderr"
+        cat "$CW/file-failure.stderr" >> "$LOG"
+      else
+        run_cmd shipcraft red
+      fi ;;
     *) run_cmd shipcraft red ;;
   esac
   case "$c" in
     missing-base|repeated-all) chk 'invalid arguments' eq "$RC" 2; pass; return ;;
     error)
       if [ "$LP" != python ]; then
-        # vitest reports a module-level throw as a failed case, not an error (item 52, v1-52.precedence):
-        # red locks it as today; only the selection is this item's.
-        chk 'vitest import failure locked as today' rc_zero
-        chk 'selection notice printed' match 'shipcraft: red ran the changed test files: 1 of' "$(cat "$OUT")"
+        # Vitest reports a module-level throw as a failed file case (item 170).
+        chk 'selection notice stays on stdout' match 'shipcraft: red ran the changed test files: 1 of' "$(cat "$OUT")"
+        chk 'vitest file failure refuses' eq "$RC" 1
+        chk 'no lock created' no_lock
+        chk 'file refusal code and selection recorded' "$PY" - <<'PY55FILE'
+import json
+[r] = [json.loads(x) for x in open('.git/shipcraft/runs.jsonl') if json.loads(x).get('layer') == 'red']
+assert (r['result'], r['code'], r['selection'], r['fallback']) == ('refused', 'file-failed', 'changed', None), r
+PY55FILE
         pass; return
       fi
       chk 'collection error refuses' eq "$RC" 1
