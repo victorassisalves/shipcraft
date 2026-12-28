@@ -423,7 +423,10 @@ A variable is set only when its list is not empty. Every other command `shipcraf
 
 Every suite command `shipcraft` runs also gets `SHIPCRAFT_STEP`, a literal value naming the step that runs it: `hook` (`shipcraft check`, the hook's run), `red-narrowed` (`red`'s narrowed first run, item 55), `red` (every other suite run of `red`, item 53's second run included) or `ci` (`shipcraft ci`), whether or not a list variable is set. No other command `shipcraft` runs gets it, even when inherited. A command can narrow the hook alone with it (item 165).
 
+Every suite command also gets `JEST_JUNIT_REPORT_TEST_SUITE_ERRORS=true`, in place of an inherited value, so `jest-junit` reports a test file that does not load as a failing case instead of leaving it out (item 169). A value the command sets itself wins.
+
 - [The suite command learns which step runs it (item 165)](spec/item-165.md)
+- [A jest test file that does not load fails the suite (item 169)](spec/item-169.md)
 
 **cargo-nextest ids map to their files (item 166).** For a command `shipcraft` does not recognize, where neither the dotted nor the path reading gives a single map, an id `<package>::<binary>::<test path>` (nextest's JUnit) maps to the one locked file of that binary that declares `fn <last part of the test path>`: the binary's root `<dir>/tests/<binary>.rs` or `<dir>/tests/<binary>/main.rs`, whose `<dir>/Cargo.toml` names that package and declares no test targets of its own, or a module file under `<dir>/tests/<binary>/`. Unit tests in `src/` map to no file and keep the full run.
 
@@ -591,4 +594,4 @@ These gaps are known and open. The ones marked *CI* are caught by `shipcraft ci`
 
 ## 11. Versioning
 
-`shipcraft` follows semantic versioning. This contract is **2.103.0**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
+`shipcraft` follows semantic versioning. This contract is **2.103.1**. A change that breaks a config, a lock, a command or a refusal code raises the major version. The lock carries its own `format` version. A new lock format that a binary writes while still reading the previous one is a minor change, since no lock already written stops being valid (lock format 3, item 43, in 2.3.0). `shipcraft_min` lets a project require a minimum binary, and `init` writes the running binary's `major.minor`. Releases ship one archive per macOS target (`aarch64`, `x86_64`), each holding only the `shipcraft` binary, with a `SHA256SUMS` file. On other platforms, build from source with `cargo install --path nucleo`.
