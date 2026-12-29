@@ -19,6 +19,7 @@ use crate::lock::{lock_files, LockFiles};
 use crate::medicao;
 use crate::refusal::{failed, refuse, Result};
 use crate::suite;
+use crate::suite_empty;
 use serde_json::json;
 
 pub fn run(repo: &Repo, base: &str, pr: bool, row: &mut medicao::CiRow) -> Result<()> {
@@ -43,6 +44,7 @@ pub fn run(repo: &Repo, base: &str, pr: bool, row: &mut medicao::CiRow) -> Resul
         println!("shipcraft: the base {} has no {CONFIG_FILE}, so this range is judged by HEAD's (a first install is judged by the config it adds).", short(&base));
     }
     let by_base = base_config.is_some();
+    let suites_at_head = head_config.as_ref().map_or_else(Vec::new, Config::suites);
     let Some(config) = base_config.or(head_config) else {
         return crate::config::no_config();
     };
@@ -130,6 +132,16 @@ pub fn run(repo: &Repo, base: &str, pr: bool, row: &mut medicao::CiRow) -> Resul
             "outside an open cycle the suite stays green; a new failing test starts with RED",
             load_failure::next(report.jest_files(), copy.is_some()),
         );
+    }
+    if !cycle_open {
+        // Item 171: a green report may be one of a suite that ran nothing.
+        let (at_head, copied) = (&suites_at_head[..], copy.is_some());
+        suite_empty::judge(
+            repo,
+            &config,
+            &report,
+            &suite_empty::Range { base: &base, head: &head_sha, by_base, at_head, copied },
+        )?;
     }
     passed(repo, &base, &config)
 }

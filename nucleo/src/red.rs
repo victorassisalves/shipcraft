@@ -940,7 +940,7 @@ fn warning(text: String) {
 
 /// Item 59: a path's last component is named as a test: `test_*.py`,
 /// `*_test.py`, `*_test.go`, or `*.test.<ext>` and `*.spec.<ext>` for JS/TS.
-fn test_named(path: &str) -> bool {
+pub(crate) fn test_named(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or_default();
     let js = ["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"];
     ["test_*.py", "*_test.py", "*_test.go"].iter().any(|pattern| glob::matches(pattern, name))

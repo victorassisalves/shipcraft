@@ -19,6 +19,8 @@ pub struct Report {
     groups: BTreeSet<String>,
     /// Item 168: whether each report read ran no test, in the order absorbed.
     ran_no_test: Vec<bool>,
+    /// Item 171: whether each report read holds no `<testcase>`, in the same order.
+    no_case: Vec<bool>,
     /// Item 169: the ids of the test files jest could not run.
     jest_files: BTreeSet<String>,
     /// Item 170: the id and the `classname` of each case with the shape of a
@@ -54,9 +56,10 @@ impl Report {
         let groups = group_failures(&cases, &names);
         let names = names.into_iter().map(|(c, n)| (c.to_string(), n.to_string())).collect();
         let ran_no_test = vec![load_failure::ran_no_test(&elements)];
+        let no_case = vec![elements.is_empty()];
         let jest_files = load_failure::jest_files(&elements);
         let vitest_files = load_failure::vitest_files(&elements);
-        Some((Report { cases, groups, ran_no_test, jest_files, vitest_files }, names))
+        Some((Report { cases, groups, ran_no_test, no_case, jest_files, vitest_files }, names))
     }
 
     pub fn empty() -> Report {
@@ -64,6 +67,7 @@ impl Report {
             cases: BTreeMap::new(),
             groups: BTreeSet::new(),
             ran_no_test: Vec::new(),
+            no_case: Vec::new(),
             jest_files: BTreeSet::new(),
             vitest_files: BTreeSet::new(),
         }
@@ -88,12 +92,18 @@ impl Report {
             self.vitest_files.insert((id, classname));
         }
         self.ran_no_test.extend(other.ran_no_test);
+        self.no_case.extend(other.no_case);
     }
 
     /// Item 168: whether each report ran no test: one entry for a report as
     /// parsed, and one per suite, in order, once absorbed.
     pub fn ran_no_test(&self) -> &[bool] {
         &self.ran_no_test
+    }
+
+    /// Item 171: whether each report holds no case, one entry per suite as above.
+    pub fn no_case(&self) -> &[bool] {
+        &self.no_case
     }
 
     /// Item 169: how many test files jest could not run, each id once.
@@ -250,6 +260,15 @@ mod tests {
             all.not_green(),
             ["Zeta::up", "api:tests.test_value::test_value", "tests.test_value::test_value", "web:a::x"]
         );
+    }
+
+    #[test]
+    fn a_report_without_a_case_is_told_per_suite() {
+        let mut all = Report::empty();
+        all.absorb("web", report(""));
+        all.absorb("api", report(r#"<testsuite><testcase name="s"><skipped/></testcase></testsuite>"#));
+        all.absorb("web", report("<testsuite/>"));
+        assert_eq!(all.no_case(), [true, false, true]);
     }
 
     #[test]
