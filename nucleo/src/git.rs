@@ -95,6 +95,16 @@ impl Repo {
         self.verify(&format!("{rev}^{{commit}}"))
     }
 
+    /// The merge base git prints for two commits, or None if they have none.
+    pub fn merge_base(&self, a: &str, b: &str) -> Result<Option<String>> {
+        let out = git_in(&self.root, &["merge-base", a, b])?;
+        match out.status.code() {
+            Some(0) => Ok(Some(text(&out.stdout).trim().to_string())),
+            Some(1) => Ok(None),
+            _ => Err(failed(format!("`git merge-base {a} {b}` failed: {}", text(&out.stderr).trim()))),
+        }
+    }
+
     /// The commits in `base..HEAD`, oldest first.
     pub fn commits_since(&self, base: &str) -> Result<Vec<String>> {
         let range = format!("{base}..HEAD");

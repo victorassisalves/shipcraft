@@ -22,7 +22,7 @@ pub const ASK_JEST: (&str, &str) = ("JEST_JUNIT_REPORT_TEST_SUITE_ERRORS", "true
 const JEST_FILE: &str = "Test suite failed to run";
 
 /// What `Next` ends with when the suites ran on a copy of HEAD.
-const COPY: &str = "; CI judged a copy of HEAD, without your uncommitted files";
+pub(crate) const COPY: &str = "; CI judged a copy of HEAD, without your uncommitted files";
 
 /// Point 1: the report holds a case and every one is a load failure. Each
 /// `<testcase>` counts by itself, before a repeated id is merged.
@@ -106,10 +106,19 @@ pub fn suites(config: &Config, report: &Report) -> Vec<String> {
     silent.map(|(suite, _)| format!("{} (root {})", one_line(suite.name()), one_line(suite.shown_root()))).collect()
 }
 
+/// The keys of `config` that say what a suite runs, as `Next` names them.
+pub(crate) fn keys(config: &Config) -> &'static str {
+    if config.suite.is_empty() {
+        "`test_command`"
+    } else {
+        "`root` or `command`"
+    }
+}
+
 /// Point 2: `suite-red` for these suites. `by_base`: the base's config judges
 /// the range; `copied`: the suites ran on a copy of HEAD.
 pub fn refusal(suites: &[String], config: &Config, by_base: bool, copied: bool) -> Result<()> {
-    let keys = if config.suite.is_empty() { "`test_command`" } else { "`root` or `command`" };
+    let keys = keys(config);
     let base = if by_base {
         "; the base's .shipcraft.toml judges this range, so a change to it counts only once it is on the base"
     } else {

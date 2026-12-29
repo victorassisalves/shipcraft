@@ -57,6 +57,7 @@ mod review_guide;
 mod revisao;
 mod size_block;
 mod suite;
+mod suite_empty;
 mod tsbuild;
 mod uninstall;
 mod unjudged;
